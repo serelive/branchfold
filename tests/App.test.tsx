@@ -26,7 +26,7 @@ it('creates, renames, completes, restores and reopens a nested tree', async () =
   const root = screen.getByRole('textbox', { name: 'Task title' });
   expect(document.activeElement).toBe(root);
   await user.type(root, 'Launch');
-  await user.keyboard('{Control>}{Enter}{/Control}');
+  await user.keyboard('{Enter}{Tab}');
   const child = screen.getAllByRole('textbox', { name: 'Task title' })[1];
   expect(document.activeElement).toBe(child);
   await user.type(child, 'Draft');
@@ -171,7 +171,7 @@ it('groups title editing for undo, clears redo on a new edit, and persists the r
   expect((screen.getByRole('button', { name: 'Undo' }) as HTMLButtonElement).disabled).toBe(true);
 });
 
-it('keeps selection, editing and view independent and creates siblings after complete subtrees', async () => {
+it('keeps selection and editing independent and inserts after a subtree with B', async () => {
   seed(); const user = userEvent.setup(); render(<App />);
   await user.click(screen.getByRole('treeitem', { name: 'Alpha' }));
   expect((screen.getByDisplayValue('Alpha') as HTMLInputElement).readOnly).toBe(true);
@@ -179,7 +179,7 @@ it('keeps selection, editing and view independent and creates siblings after com
   expect(document.activeElement).toBe(screen.getByRole('treeitem', { name: 'Child' }));
   await user.keyboard('{ArrowLeft}{Enter}');
   expect(document.activeElement).toBe(screen.getByDisplayValue('Alpha'));
-  await user.keyboard('{Enter}');
+  await user.keyboard('{Escape}b');
   expect(screen.getAllByRole('textbox').map(n => (n as HTMLInputElement).value)).toEqual(['Alpha', 'Child', '', 'Beta']);
   await user.keyboard('New sibling{Escape}');
   expect(document.activeElement).toBe(screen.getByRole('treeitem', { name: 'New sibling' }));

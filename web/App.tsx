@@ -652,9 +652,6 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
       return;
     }
     if (!id || event.metaKey) return;
-    if (isTitle && editingId === id && event.ctrlKey && event.key === 'Enter') {
-      event.preventDefault(); create(id, undefined, !event.altKey); return;
-    }
     if (isRow && !event.ctrlKey && event.altKey && event.key.toLowerCase() === 'c') {
       event.preventDefault(); create(id); return;
     }
@@ -676,7 +673,11 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
         if (findNode(forest, id)!.children.length) requestDelete(id);
         else remove(id, true);
       }
-      else if (event.key === 'Enter') { event.preventDefault(); sibling(id); }
+      else if (event.key === 'Enter') {
+        event.preventDefault();
+        if (!collapsed.has(id) && findNode(outline, id)?.children.length) create(id, undefined, true);
+        else sibling(id);
+      }
       else if (event.key === 'Tab' && !event.ctrlKey) { event.preventDefault(); move(id, event.shiftKey ? 'outdent' : 'indent', true); }
       else if (event.key === 'Escape') { event.preventDefault(); editGroup.current = null; focus(id); }
       return;

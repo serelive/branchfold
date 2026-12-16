@@ -66,7 +66,7 @@ export const chinese: Record<string, string> = {
   'Edit title': '编辑标题', 'Add sibling': '添加同级任务', 'First / last child': '首个 / 末尾子任务',
   'Select task': '选择任务', 'Fold / expand': '折叠 / 展开', 'Toggle completion': '切换完成状态',
   'Move up / down': '上移 / 下移', 'Outdent / indent': '减少 / 增加缩进', 'Indent / outdent': '增加 / 减少缩进',
-  'First child': '首个子任务', 'Last child': '末尾子任务', 'Finish editing': '结束编辑',
+  'New task directly below': '在下一行新建任务', 'Finish editing': '结束编辑',
   'Select multiple': '多选', 'Select range': '连续选择', 'Copy / cut / paste': '复制 / 剪切 / 粘贴', 'Undo / redo': '撤销 / 重做',
   'Drag a handle to move a subtree, assign tools, focus or delete. Hold to check it and its descendants. Unchecking affects only the task itself.': '拖动左侧图标移动子树、分配工具、聚焦或删除。长按完成任务及其子树。取消完成只影响当前任务。',
   'Cut moves tasks on paste. Esc cancels the cut. Use Cmd on Mac for selection, clipboard and undo. Undo keeps the last 100 changes in this session.': '剪切后粘贴才会移动任务，Esc 取消剪切。Mac 上使用 Cmd 进行选择、剪贴和撤销操作。本次会话保留最近 100 次更改用于撤销。',

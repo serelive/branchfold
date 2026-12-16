@@ -58,4 +58,4 @@ Optional Firefox suites also include `tests/browser_appearance.py` and `tests/br
 
 Use disposable documents for save/import tests. The ignored `sandbox/` is an independent project root: keep its files and links inside it. A fresh checkout excludes personal fixtures and `materials/branchfold-backup.json`; create a synthetic checklist instead. CI must not depend on ignored data.
 
-Run `python3 tests/browser_child_shortcuts.py` against the same servers to verify native Ctrl+Enter, Ctrl+Alt+Enter, C, and Alt+C ordering and editing focus.
+Run `python3 tests/browser_child_shortcuts.py` against the same servers to verify Enter placement, Shift+Tab outdenting, editing focus and navigation with C and Alt+C.

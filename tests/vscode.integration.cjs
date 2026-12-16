@@ -28,12 +28,13 @@ exports.run = async function () {
           else api.postMessage(message);
         }});
         localStorage.removeItem('branchfold.appearance.v1');
+        // Background webviews can pause animation frames while the test is running.
         const waitFor = predicate => new Promise((resolve, reject) => {
           const end = performance.now() + 8000;
           const tick = () => {
             if (predicate()) resolve();
             else if (performance.now() > end) reject(new Error('Webview timed out waiting for ' + predicate));
-            else requestAnimationFrame(tick);
+            else setTimeout(tick, 24);
           };
           tick();
         });
@@ -44,6 +45,20 @@ exports.run = async function () {
         (async () => {
           await waitFor(() => document.querySelector('input.title'));
           if (document.querySelector('[role="treeitem"][aria-selected="true"]')?.getAttribute('aria-label') !== 'Child') throw new Error('Initial selection must be the unfinished leaf');
+          const press = (key, options) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, ...options, bubbles: true, cancelable: true }));
+          document.querySelector('input.title').click();
+          await waitFor(() => document.activeElement.matches('input.title:not([readonly])'));
+          press('Enter', { ctrlKey: true });
+          press('Enter', { ctrlKey: true, altKey: true });
+          press('Enter');
+          await waitFor(() => document.querySelectorAll('[data-row-id]').length === 3 && document.querySelectorAll('input.title')[1] === document.activeElement);
+          if (document.activeElement.closest('[data-row-id]').getAttribute('aria-level') !== '2') throw new Error('Expected a first child');
+          press('Escape');
+          await waitFor(() => document.activeElement.matches('[data-row-id]'));
+          document.querySelector('button[title="Undo"]').click();
+          await waitFor(() => document.querySelectorAll('[data-row-id]').length === 2);
+          document.querySelector('[role="treeitem"][aria-label="Child"]').click();
+          await waitFor(() => document.querySelector('[role="treeitem"][aria-selected="true"]')?.getAttribute('aria-label') === 'Child');
           document.querySelector('.queue-trigger').click();
           await waitFor(() => document.querySelector('.queue-date'));
           document.querySelector('.queue-date button:last-child').click();
@@ -141,11 +156,10 @@ exports.run = async function () {
           dark.click(); await waitFor(() => document.documentElement.dataset.theme === 'light'); samples.push(sample()); checkBadge();
           document.querySelector('.settings-trigger').click();
           const main = document.querySelector('main.outline-editor'); main.style.width = '360px';
-          await new Promise(resolve => requestAnimationFrame(resolve));
+          await waitFor(() => main.getBoundingClientRect().width <= 360);
           const badgeBox = badge.getBoundingClientRect(), titleBox = document.querySelector('input.title').getBoundingClientRect();
           if (badgeBox.width < 10 || (badgeBox.left < titleBox.right && badgeBox.top < titleBox.bottom)) throw new Error('Badge overlaps title in narrow layout');
           document.querySelector('[role="treeitem"][aria-label="Original"]').scrollIntoView({ block: 'center' });
-          await new Promise(resolve => requestAnimationFrame(resolve));
           const originalRow = document.querySelector('[role="treeitem"][aria-label="Original"]');
           originalRow.focus();
           originalRow.dispatchEvent(new KeyboardEvent('keydown', { key: 't', bubbles: true }));
@@ -226,6 +240,7 @@ exports.run = async function () {
       { theme: 'dark', heading: 'rgb(224, 234, 230)', title: 'rgb(224, 234, 230)', body: 'rgb(21, 28, 26)' },
       { theme: 'light', heading: 'rgb(32, 46, 43)', title: 'rgb(32, 46, 43)', body: 'rgb(255, 255, 255)' },
     ]);
+    passed.push('editing Enter inserts directly below the expanded parent and modified Enter leaves the outline unchanged');
     passed.push('document project archive and subtask hiding support undo');
     passed.push('goal map links only the document root and supports undo');
     passed.push('document deadlines and schedules are independent, with inherited tags, completion and undo');

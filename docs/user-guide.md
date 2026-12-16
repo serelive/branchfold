@@ -39,7 +39,7 @@ Goals can connect across any two different layers. Drag in either direction, eve
 | Edit the selected title | Enter or F2 |
 | Insert a goal after the selection | B |
 | Save the title and start a goal directly below it, sharing the current goal’s parents | Shift+Enter while editing |
-| Add the first or last goal in the next layer | C or Alt+C, or Ctrl+Enter or Ctrl+Alt+Enter while editing a goal |
+| Add the first or last goal in the next layer | C or Alt+C in navigation |
 | Change layers while editing | Tab or Shift+Tab |
 | Delete a selected goal and its links | Backspace or Delete |
 | Undo or redo a map edit | Ctrl/Cmd+Z or Ctrl/Cmd+Shift+Z |
@@ -186,11 +186,14 @@ Opening a VS Code document follows the same first-project rule as entering a wor
 | Navigation | Delete | Delete, with confirmation for descendants |
 | Navigation | Ctrl/Cmd + C / X / V | Copy selection / prepare cut / paste after active task |
 | Navigation | Ctrl/Cmd + Z / Shift + Ctrl/Cmd + Z | Undo / redo |
-| Editing | Enter | Create the next sibling |
-| Editing | Ctrl+Enter / Ctrl+Alt+Enter | Create the first / last child |
+| Editing | Enter | Insert a task directly below the current row |
 | Editing | Tab / Shift+Tab | Indent / outdent |
 | Editing | Escape | Finish editing and select the task |
 | Subtree navigation | Escape | Return to the parent view |
+
+While editing, **Enter** starts a task on the next visible line. Under an expanded task, it becomes the first child. Under a leaf or folded task, it stays at the same level.
+
+To add a sibling after an expanded branch, edit the last visible task in that branch and press **Enter**. Press **Shift+Tab** once per level until the new task lines up with the parent. In navigation mode, **B** on the parent creates that sibling directly.
 
 While editing, Backspace erases one character per tap or three per held repeat. A press starting with text protects the cell from deletion. Release and press again on an empty title to delete it; holding then deletes upward. Empty parents require confirmation.
 
@@ -221,7 +224,3 @@ Ctrl/Cmd+X starts a **pending cut**: dashed outlines mark the source subtrees, w
 Pending cuts belong to the current editor session. Pasting into another application or another Branchfold window copies the clipboard content; it cannot delete the source in this window. The source remains marked until cancelled. Repeated pastes after a completed move create copies. When a browser supplies only plain text, matching the pending Markdown identifies the move; cancel the pending cut first if you want that same text pasted as a copy.
 
 Text fields retain native text clipboard and undo. Clipboard Markdown also works with other editors; external checklist Markdown can be pasted up to 2 MB. The action strip and moves within a tree operate on the dragged task. Copy, cut, and dragging to a workspace use the selection. Dropping A inside B makes A the **first child** of B.
-
-## Child creation shortcuts
-
-In title editing, **Ctrl+Enter** creates the first child and **Ctrl+Alt+Enter** creates the last child. In navigation, **C** creates the first child and **Alt+C** creates the last child. The parent expands and the new child’s title receives editing focus. Each insertion is undoable. Plain Enter keeps its existing behavior, and IME confirmation does not create tasks.

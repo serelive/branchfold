@@ -10,7 +10,7 @@ const groups = [
     ['H', 'Archive, hide or restore finished work'],
   ]],
   ['Editing', [
-    ['Enter', 'Add sibling'], ['Ctrl+Enter', 'First child'], ['Ctrl+Alt+Enter', 'Last child'],
+    ['Enter', 'New task directly below'],
     ['Tab / Shift+Tab', 'Indent / outdent'], ['Esc', 'Finish editing'],
   ]],
   ['Selection', [

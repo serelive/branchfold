@@ -228,7 +228,7 @@ export default function GoalMap({ sources, unavailable, initial, onChange, onRen
       if (sibling) {
         edit({ title: '', level: card.level, slot: columns[card.level - 1].indexOf(card) + 1, parents: card.goal?.parents });
       } else focus(card.key);
-      return true;
+      return;
     }
     const goal = { id: crypto.randomUUID(), title, level, parents: editing.parents ?? (parent ? [parent] : []), projects: [] };
     const next = columns.map(col => col.slice());
@@ -281,10 +281,6 @@ export default function GoalMap({ sources, unavailable, initial, onChange, onRen
           const next = placeCard(graph, columns, home, card, level, slot);
           if (change({ graph: next })) edit({ ...editing, level });
         }
-      } else if (editing?.key && e.ctrlKey && e.key === 'Enter') {
-        e.preventDefault();
-        const card = cards.get(editing.key);
-        if (card?.goal && editing.title.trim() && !card.goal.projects.length && submit()) child(card, e.altKey);
       }
       return;
     }
@@ -331,7 +327,7 @@ export default function GoalMap({ sources, unavailable, initial, onChange, onRen
     <input autoFocus aria-label={t(current?.project && editing?.key ? 'Project title' : 'Goal title')}
       placeholder={t('Goal title')} value={editing?.title ?? ''}
       onFocus={e => e.target.select()}
-      onKeyDown={e => { if (e.key === 'Enter' && (e.nativeEvent.isComposing || e.keyCode === 229)) e.preventDefault(); }}
+      onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.nativeEvent.isComposing || e.keyCode === 229)) e.preventDefault(); }}
       onChange={e => edit({ ...editing!, title: e.target.value })} />
     <button className="primary" disabled={!editing?.title.trim()}>{t('Save')}</button>
     <button type="button" onClick={() => { edit(undefined); focus(selected); }}>{t('Cancel')}</button>

@@ -107,7 +107,11 @@ A deterministic mapping of the trimmed, Unicode-normalized, case-insensitive nam
 
 ## Editing and display
 
-Selection, title editing, subtree focus, and dragging remain distinct. Entering a workspace or opening a document expands the first visible root and folds the rest. Imports fold fully checked branches. Initial selection prefers the first visible unfinished leaf in document order and falls back to the first visible root. Editing Enter creates a sibling; Tab/Shift+Tab indent/outdent. Navigation Enter edits; B creates a sibling, C the first child, and Alt+C the last child. Ctrl+Left outdents and Ctrl+Right indents the selected task, including when a row control has focus. Title editing retains native Ctrl+Left/Right text navigation. Existing IME composition guards remain active. Moves work by keyboard and drag, with cycle rejection and session undo/redo.
+Selection, title editing, subtree focus, and dragging remain distinct. Entering a workspace or opening a document expands the first visible root and folds the rest. Imports fold fully checked branches. Initial selection prefers the first visible unfinished leaf in document order and falls back to the first visible root.
+
+In title editing, Enter inserts a task directly below the current row and focuses its title. An expanded task with visible children receives a new first child. A leaf or folded task gets a sibling. Tab indents and Shift+Tab outdents, keeping the title in editing mode within the current view.
+
+In navigation, Enter edits the title, B creates a sibling, C adds the first child and Alt+C adds the last child. Ctrl+Left outdents and Ctrl+Right indents the selected task, including when a row control has focus. Title editing retains native Ctrl+Left/Right text navigation. Existing IME composition guards remain active. Moves work by keyboard and drag, with cycle rejection and session undo/redo.
 
 Leaf handle clicks toggle completion; branch clicks fold/unfold. Long-press previews subtree completion; release confirms, while movement cancels the preview and starts dragging. Checking cascades to descendants; unchecking changes only the selected task. Opening a folded branch reveals the first unchecked leaf's ancestor path, collapses preceding branches, and expands later branches in that subtree. If all leaves are checked, it shows immediate children.
 
@@ -155,7 +159,3 @@ Copy normalizes selected nodes to non-overlapping subtree roots in document orde
 Cut marks subtrees with dashed outlines without persisting or changing history. A matching paste moves the current sources with stable IDs as one history step. A session token identifies the cut where custom MIME data survives; plain-text-only browsers compare the exact pending Markdown snapshot. Self/descendant destinations are rejected, retaining pending state. Escape/Undo cancel before changing history; successful outline Copy, tree edits, imports, and completed paste clear pending state. Pending cuts are not restored by undo or persisted across reloads, and pasting in another host never removes the original sources.
 
 The [selection helpers](../web/selection.ts) normalize roots and ranges; [clipboard operations](../web/clipboard.ts) validate payloads and copy/move groups. Both hosts use the same editor; extension saves remain explicit. Inside drag attachment inserts at child index zero. See [b2 implementation notes](b2_implementation.md) for validation.
-
-## Child creation shortcuts
-
-In title editing, **Ctrl+Enter** creates the first child and **Ctrl+Alt+Enter** creates the last child. In navigation, **C** creates the first child and **Alt+C** creates the last child. The parent expands and the new child’s title receives editing focus. Each insertion is undoable. Plain Enter keeps its existing behavior, and IME confirmation does not create tasks.

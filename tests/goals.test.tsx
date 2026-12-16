@@ -241,7 +241,7 @@ it('uses navigation keys, inline edits and undo for project and goal placement',
   expect(screen.getByDisplayValue('Present')).toBeTruthy();
 });
 
-it('keeps keyboard focus after undo across layers and inserts children from navigation and editing', async () => {
+it('keeps focus after undo across layers and creates children only from navigation', async () => {
   const user = userEvent.setup();
   localStorage.setItem(GOALS_KEY, JSON.stringify([goal('A'), goal('B', 2, ['A'])]));
   render(<App />);
@@ -252,7 +252,9 @@ it('keeps keyboard focus after undo across layers and inserts children from navi
   await user.keyboard('cFirst{Enter}');
   expect(saved().filter(g => g.level === 2).map(g => g.title)).toEqual(['First','B']);
   await user.click(screen.getByText('A'));
-  await user.keyboard('{F2}Renamed{Control>}{Alt>}{Enter}{/Alt}{/Control}Last{Enter}');
+  await user.keyboard('{F2}Renamed{Control>}{Enter}{Alt>}{Enter}{/Alt}{/Control}');
+  expect(document.activeElement).toBe(screen.getByDisplayValue('Renamed'));
+  await user.keyboard('{Enter}{Alt>}c{/Alt}Last{Enter}');
   expect(saved().map(g => g.title)).toEqual(['Renamed','First','B','Last']);
   expect(saved().at(-1)?.parents).toEqual(['A']);
   await user.keyboard('{Enter}{Tab}');

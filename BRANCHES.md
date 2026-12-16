@@ -10,6 +10,7 @@ Issues and PRs hold individual discussions. This tree tracks milestones, not Git
   - [x] Add conflicts, draft recovery, undo, and compatible backups
 - [x] Refine the shared outline workflow
   - [x] Add keyboard/drag movement, subtree focus, completion, and selection
+  - [x] Insert directly below the edited row with Enter and retire Ctrl+Enter and Ctrl+Alt+Enter. Verify [keyboard behavior](tests/childShortcuts.test.tsx) in both hosts.
   - [x] Add directory paths, icons, indicators, themes, and Chinese controls
   - [x] Add multiple tool annotations and editable lists
 - [x] Merge the first PR and deploy the browser app to Pages

@@ -30,25 +30,48 @@ def wait(script):
         time.sleep(.05)
     raise AssertionError(script)
 
+ENTER, TAB, SHIFT, CTRL, ALT = '\ue007', '\ue004', '\ue008', '\ue009', '\ue00a'
+
+def press(key, *modifiers):
+    actions = [{'type':'keyDown','value':m} for m in modifiers]
+    actions += [{'type':'keyDown','value':key}, {'type':'keyUp','value':key}]
+    actions += [{'type':'keyUp','value':m} for m in reversed(modifiers)]
+    request('/actions', {'actions':[{'type':'key','id':'keyboard','actions':actions}]})
+
+def reset():
+    js("localStorage.setItem('branchfold.tree.v1', JSON.stringify({version:1,nodes:[{id:'r',title:'Root',done:false,children:[{id:'a',title:'Existing',done:false,children:[]}]}]}))")
+    request('/refresh', {})
+    wait('document.querySelector("[data-row-id=a]")')
+
+def check_line(level, titles):
+    wait('document.querySelectorAll("[data-row-id]").length === 3')
+    assert js("return [...document.querySelectorAll('input.title')].map(n=>n.value)") == titles
+    assert js("return document.activeElement.matches('input.title') && !document.activeElement.readOnly && !document.activeElement.value")
+    assert js("return document.activeElement.closest('[data-row-id]').getAttribute('aria-level')") == str(level)
+
 try:
     request('/url', {'url': 'http://127.0.0.1:5174/'})
     wait('document.querySelector("main")')
-    for edit in [False, True]:
-        for last in [False, True]:
-            js("localStorage.setItem('branchfold.tree.v1', JSON.stringify({version:1,nodes:[{id:'r',title:'Root',deadline:'bad',tool:'VSCode',done:false,children:[{id:'a',title:'Existing',done:false,children:[]}]}]}))")
-            request('/refresh', {})
-            wait('document.querySelector("[data-row-id=r]")')
-            js("document.querySelector('[data-row-id=r]" + (" input" if edit else "") + "')." + ("click()" if edit else "focus()"))
-            modifiers = (['\ue009'] if edit else []) + (['\ue00a'] if last else [])
-            key = '\ue007' if edit else 'c'
-            actions = [{'type':'keyDown','value': m} for m in modifiers]
-            actions += [{'type':'keyDown','value':key}, {'type':'keyUp','value':key}]
-            actions += [{'type':'keyUp','value':m} for m in reversed(modifiers)]
-            request('/actions', {'actions':[{'type':'key','id':'keyboard','actions':actions}]})
-            wait('document.querySelectorAll("[data-row-id]").length === 3')
-            assert js("return JSON.parse(localStorage.getItem('branchfold.tree.v1')).nodes[0].children.map(n=>n.title)") == (['Existing',''] if last else ['', 'Existing'])
-            assert js("return document.activeElement.matches('input.title') && !document.activeElement.readOnly")
-            assert js("return !document.querySelector('.deadline-panel, input[type=date]')")
-    print('PASS: native Ctrl+Enter, Ctrl+Alt+Enter, C and Alt+C insert in the requested order and focus the new title')
+    for last in [False, True]:
+        reset()
+        js("document.querySelector('[data-row-id=r]').focus()")
+        press('c', *([ALT] if last else []))
+        check_line(2, ['Root','Existing',''] if last else ['Root','','Existing'])
+
+    reset()
+    js("document.querySelector('[data-row-id=r] input').click()")
+    press(ENTER, CTRL)
+    press(ENTER, CTRL, ALT)
+    assert js("return document.querySelectorAll('[data-row-id]').length === 2 && document.activeElement.dataset.nodeId === 'r'")
+    press(ENTER)
+    check_line(2, ['Root','','Existing'])
+
+    reset()
+    js("document.querySelector('[data-row-id=a] input').click()")
+    press(ENTER)
+    check_line(2, ['Root','Existing',''])
+    press(TAB, SHIFT)
+    check_line(1, ['Root','Existing',''])
+    print('PASS: Enter inserts directly below, Shift+Tab outdents, Ctrl combinations are inactive and C/Alt+C retain child ordering')
 finally:
     request('', method='DELETE')
