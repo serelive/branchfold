@@ -242,6 +242,30 @@ it('edits a queue tag on an unscheduled ancestor with cancel, removal, undo and 
   expect(loadForest(localStorage)).toEqual([project]);
 });
 
+it('flags only descendants, using the earliest ancestor date even in a focused subtree', () => {
+  const draft = { ...task('Draft'), metadata: { deadlineDate: '2028-01-01' } };
+  const section = { ...task('Section', [draft]), metadata: { deadlineDate: tomorrow } };
+  const rows = [{ ...task('Paper', [section, task('Read')]), metadata: { deadlineDate: day } }, task('Other')];
+  saveForest(localStorage, rows);
+  render(<App />);
+  const row = (name: string) => screen.getByRole('treeitem', { name });
+  const hint = 'Earliest ancestor deadline: ' + day;
+  expect(screen.getAllByTitle(hint)).toHaveLength(3);
+  expect(row('Paper').querySelector('.ancestor-deadline')).toBeNull();
+  expect(row('Other').querySelector('.ancestor-deadline')).toBeNull();
+  fireEvent.keyDown(row('Section'), { key: 'f' });
+  expect(screen.getAllByTitle(hint)).toHaveLength(2);
+  expect(row('Draft').getAttribute('aria-description')).toBe(hint);
+  expect(loadForest(localStorage)).toEqual(rows);
+  fireEvent.keyDown(row('Section'), { key: 'Escape' });
+  fireEvent.keyDown(row('Paper'), { key: 'Escape' });
+  fireEvent.keyDown(row('Section'), { key: 'ArrowLeft', ctrlKey: true });
+  expect(row('Section').querySelector('.ancestor-deadline')).toBeNull();
+  expect(row('Draft').getAttribute('aria-description')).toBe('Earliest ancestor deadline: ' + tomorrow);
+  fireEvent.click(screen.getByText('Undo'));
+  expect(screen.getAllByTitle(hint)).toHaveLength(3);
+});
+
 it('shows deadlines in Queue by preference, merges same-day rows and keeps dates independent', () => {
   const rows = [
     { ...task('Write'), metadata: { queueDate: day, deadlineDate: tomorrow } },

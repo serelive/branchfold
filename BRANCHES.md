@@ -139,3 +139,4 @@ Issues and PRs hold individual discussions. This tree tracks milestones, not Git
   - [x] Preserve both date lists in Markdown and JSON with independent export controls
   - [x] Verify 184 tests, TypeScript, both builds, Firefox drag and layout checks, and VS Code integration
   - [x] Add an optional deadline display in Queue and remember the choice locally. Verify same-day entries, independent scheduling, Firefox layouts and VS Code.
+  - [x] Flag tasks with ancestor deadlines and verify the earliest date through focus, moves and undo.

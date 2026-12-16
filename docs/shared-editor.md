@@ -80,6 +80,8 @@ The sidebar keeps separate date windows, scroll positions and folded dates for e
 
 **Show deadlines** is a local display preference, off by default. Queue adds a due date badge to scheduled rows and lists due tasks below each day’s schedule in deadline order. A task already scheduled on that day gets just the badge. Deadline reminders link to their source tasks and have no scheduled position. The drag hint works with either setting.
 
+The outline passes the earliest valid ancestor deadline down each branch, including ancestors above a focused subtree. The flag describes that date independently of the task’s own deadline and the Queue display preference. It adds no metadata.
+
 **Queue tag** on the drag strip and **Q** in navigation mode edit one `queueTag` on the selected task. The queue collects distinct tags from root to task as it walks each source tree. Expanded rows use the same rule as independently scheduled entries. Inherited tags stay in the view, so reparenting and undo update context without writing to descendants.
 
 Queue handles use the same [completion gestures](../web/NodeControl.tsx) as the outline. Space toggles completion on a focused handle. A long press previews the change wherever the task appears in the queue, including separately scheduled descendants. Release applies the change to the source tree and preserves the queue date and position. Dragging cancels the preview. Clicking the title still reveals the source.

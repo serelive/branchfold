@@ -47,6 +47,7 @@ export const chinese: Record<string, string> = {
   'Remove deadline for {title}': '移除“{title}”的截止日期', 'Set deadline for selection': '设置选中任务的截止日期',
   'Set deadline for {day}': '设定截止日期为 {day}', 'Due': '截止', 'Due {day}': '截止日期 {day}',
   'After deadline': '已超出截止日期',
+  'Earliest ancestor deadline: {day}': '上级任务最早截止日期：{day}',
   'Drag to set a deadline. + sets it for the selection.': '拖动任务到日期以设置截止日期。点 + 为选中任务设置。',
   'Deadline change failed. Check workspace storage and reload before retrying.': '未能保存截止日期。请检查工作区存储并刷新页面后重试。',
   'Queue': '日程', 'Time queue': '日程队列', 'Today': '今天', 'Jump to date': '跳转到日期',

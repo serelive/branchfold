@@ -7,7 +7,7 @@ import DragActions from './DragActions';
 import { QueueTagEditor } from './AnnotationPopover';
 import ToolEditor from './ToolEditor';
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type KeyboardEvent } from 'react';
-import { addNode, updateNode, toggleCompletion, toggleVisibility, isMarked, serializeForest, findNode, nodeLocation, nodePath, visibleNodes, deleteNode, moveNode, moveRelative, outlineMove, type OutlineMove, type Forest, type DropPosition } from './tree';
+import { addNode, updateNode, toggleCompletion, toggleVisibility, isMarked, serializeForest, findNode, nodeLocation, nodePath, visibleNodes, deleteNode, moveNode, moveRelative, outlineMove, type OutlineMove, type Forest, type TaskNode, type DropPosition } from './tree';
 import { nameKey, loadForest, saveForest, loadWorkspaces, workspaceKey, STORAGE_KEY, WORKSPACES_KEY, type Workspaces } from './storage';
 import { editQueue, moveAcross, restoreMove, stepHistory, type HistoryEntry, type Session, type Snapshot } from './workspaceMoves';
 import WorkspaceSwitcher from './WorkspaceSwitcher';
@@ -34,6 +34,10 @@ function download(content: BlobPart, format: 'json' | 'md' | 'pdf', name: string
   setTimeout(() => revoke(url), 1000);
 }
 const flatten = (nodes: Forest) => visibleNodes(nodes, new Set());
+function earliestDeadline(earliest: string | undefined, node: TaskNode) {
+  const day = dateFor(node, 'deadlines');
+  return day && (!earliest || day < earliest) ? day : earliest;
+}
 const defaultSelection = (nodes: Forest) => nodes.find(node => !node.done && !node.children.length)?.id ?? nodes[0]?.id ?? null;
 const arrowMoves: Record<string, OutlineMove> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'outdent', ArrowRight: 'indent' };
 const titleCharacters = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
@@ -201,6 +205,8 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
   // During a long press keep the row under the pointer until release.
   const displayForest = completionPreview ? toggleCompletion(outline, completionPreview) : outline;
   const scope = viewRootId ? findNode(displayForest, viewRootId) : undefined;
+  const scopePath = scope ? nodePath(forest, scope.id) : [];
+  const deadlineAboveScope = scopePath.slice(0, -1).reduce<string | undefined>(earliestDeadline, undefined);
   const shown = scope ? [scope] : displayForest;
   const selectedPath = new Set(selectedId ? nodePath(shown, selectedId).map(node => node.id) : []);
   const visible = visibleNodes(shown, collapsed);
@@ -831,7 +837,8 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
     setSelectedId(id);
     if (!selectedIds.has(id)) { setSelectedIds(new Set([id])); setSelectionAnchor(id); }
   }
-  function renderNodes(nodes: Forest, level = 1) {
+  function renderNodes(nodes: Forest, level: number, ancestorDeadline: string | undefined) {
+    const deadlineHint = ancestorDeadline && t('Earliest ancestor deadline: {day}', { day: ancestorDeadline });
     const pathIndex = nodes.findIndex(node => selectedPath.has(node.id));
     return <ul className="nodes" role={level === 1 ? 'tree' : 'group'} aria-label={level === 1 ? t("Outline") : undefined} aria-multiselectable={level === 1 ? true : undefined}>{nodes.map((node, index) => {
       const label = node.title || t("untitled task");
@@ -846,7 +853,7 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
         <span className="tree-stem" aria-hidden="true" />
         <span className="tree-junction" aria-hidden="true" />
         <div className="row-shell">
-        <div role="treeitem" aria-label={label} aria-level={level} aria-selected={selectedIds.has(node.id)}
+        <div role="treeitem" aria-label={label} aria-description={deadlineHint} aria-level={level} aria-selected={selectedIds.has(node.id)}
           aria-expanded={node.children.length ? !closed : undefined} data-row-id={node.id}
           tabIndex={selectedId === node.id || (!selectedId && visible[0]?.id === node.id) ? 0 : -1}
           className={`node ${node.done ? 'done' : ''} ${selectedIds.has(node.id) ? 'active' : ''} ${draggedId === node.id || (dropSpace && selectedIds.has(node.id)) ? 'dragging' : ''} ${pendingCut && nodePath(forest, node.id).some(ancestor => pendingCut.ids.has(ancestor.id)) ? 'pre-cut' : ''}`}
@@ -883,9 +890,10 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
               {tools.map(tool => <span key={tool} className={`tool-badge tool-color-${toolColor(tool)}`} title={tool}>{tool}</span>)}
             </span>}
           </div>
+          {deadlineHint && <span className="ancestor-deadline" title={deadlineHint} aria-hidden="true"><EditorIcon name="flag" /></span>}
         </div>
         </div>
-        {node.children.length > 0 && !closed && renderNodes(node.children, level + 1)}
+        {node.children.length > 0 && !closed && renderNodes(node.children, level + 1, earliestDeadline(ancestorDeadline, node))}
         <div className="drop-tail" data-tail-id={node.id} aria-hidden="true" />
       </li>;
     })}</ul>;
@@ -1066,11 +1074,11 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
         {deletion && <section className="warning" aria-label={t("Delete confirmation")}><p>{t('Delete “{title}” and its {count} descendants? Undo can recover them during this session.', { title: deletion.title || t('Untitled task'), count: flatten(deletion.children).length })}</p>
           <button onClick={() => remove(deletion.id)}>{t("Delete with descendants")}</button><button onClick={() => { setPendingDelete(null); focus(deletion.id); }}>{t("Cancel deletion")}</button></section>}
         {scope && <nav aria-label={t("Subtree navigation")}><button onClick={() => zoom(null)}>{t("All tasks")}</button>
-          {nodePath(forest, scope.id).map(node => <span key={node.id}> / <button aria-current={node.id === viewRootId ? 'page' : undefined} onClick={() => zoom(node.id)}>{node.title || t("Untitled task")}</button></span>)}
+          {scopePath.map(node => <span key={node.id}> / <button aria-current={node.id === viewRootId ? 'page' : undefined} onClick={() => zoom(node.id)}>{node.title || t("Untitled task")}</button></span>)}
         </nav>}
         {movedId && findNode(forest, movedId) && <button className="goto" onClick={() => { setViewRootId(null); expandPath(forest, movedId); focus(movedId); setMovedId(null); }}>{t("Go to moved node")}</button>}
         {!!forest.length && !shown.length && <p className="hidden-projects">{t('All projects are hidden. Change Finished projects in Settings to show them.')}</p>}
-        {shown.length > 0 && <div className="tree-scroll">{renderNodes(shown)}</div>}
+        {shown.length > 0 && <div className="tree-scroll">{renderNodes(shown, 1, deadlineAboveScope)}</div>}
         <div className={forest.length ? 'add-task' : 'empty'}>
           {!forest.length && <>
             <svg className="empty-tree" viewBox="0 0 116 86" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

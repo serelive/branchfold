@@ -584,6 +584,13 @@ js('localStorage.clear()')
 load([task('Application',task('Submit')),task('Slides')])
 click('.deadline-trigger')
 third = '.queue-day:nth-child(3)'
+drag_queue('[data-row-id="Application"] .node-control',second+' time')
+assert js('return document.querySelectorAll(".ancestor-deadline").length')==1
+assert js('return document.querySelector("[data-row-id=Submit] .ancestor-deadline").title.endsWith(document.querySelector(arguments[0]).dateTime)', second+' time')
+assert 'metadata' not in stored()[0]['children'][0]
+(ARTIFACTS/'ancestor-deadline.png').write_bytes(base64.b64decode(req('/screenshot')))
+button('Remove deadline for Application')
+assert not js('return document.querySelector(".ancestor-deadline")')
 drag_queue('[data-row-id="Submit"] .node-control',second+' time')
 assert queued(second)==['Submit']
 deadline = js('return document.querySelector(arguments[0]).dateTime', second+' time')

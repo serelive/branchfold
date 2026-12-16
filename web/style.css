@@ -103,6 +103,8 @@ nav button[aria-current] { font-weight: 600; color: var(--text); }
 .title:not([readonly]) { background: var(--surface); outline-offset: -2px; text-overflow: clip; }
 .done .title { text-decoration: line-through; color: var(--muted); }
 .visibility-tag { color: var(--muted); font-size: 11px; margin-inline: 4px; }
+.ancestor-deadline { display: grid; place-items: center; color: var(--warning-text); margin-right: 5px; }
+.ancestor-deadline .editor-icon { width: 15px; height: 15px; }
 .hidden-projects { color: var(--muted); font-size: 13px; text-align: center; }
 .drag-handle { position: relative; z-index: 1; flex: 0 0 24px; width: 24px; height: 24px; margin-left: 6px; border: 0; padding: 0; background: transparent; display: grid; place-items: center; cursor: grab; touch-action: none; border-radius: 50%; transition: background-color 140ms ease; }
 .drag-handle:hover { background: var(--handle-hover); }
