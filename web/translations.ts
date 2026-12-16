@@ -51,7 +51,7 @@ export const chinese: Record<string, string> = {
   'Deadline change failed. Check workspace storage and reload before retrying.': '未能保存截止日期。请检查工作区存储并刷新页面后重试。',
   'Queue': '日程', 'Time queue': '日程队列', 'Today': '今天', 'Jump to date': '跳转到日期',
   'Previous week': '上一周', 'Next week': '下一周', 'Next six weeks': '接下来六周',
-  'Drag handles to a date or between tasks. + adds the selection.': '拖动图标到日期或任务之间。点 + 添加选中任务。',
+  'Show deadlines': '显示截止日期', 'Drag to schedule or use +': '拖动或用 + 安排日程',
   'Drag to move · Ctrl + ↑ / ↓ to reorder': '拖动调整日期或顺序 · Ctrl + ↑ / ↓ 排序',
   'Move {title} in queue': '移动日程中的“{title}”', 'Subtask control {title}': '子任务操作“{title}”',
   '{click} · Hold or press Space to complete/reopen': '{click} · 长按或按空格完成或重新打开',

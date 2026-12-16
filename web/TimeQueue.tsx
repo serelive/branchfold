@@ -70,10 +70,13 @@ type Props = ReturnType<typeof useQueue> & {
 
 const span = 42;
 
-export default function TimeQueue({ active, kind, draggedTask, groups, unavailable, view, drop, dragging, selected, leafDrawings, foldedDays, onToggleDay,
+export default function TimeQueue({ active, kind, sources, draggedTask, groups, unavailable, view, drop, dragging, selected, leafDrawings, foldedDays, onToggleDay,
   onArrange, onComplete, onReveal, onPointerDown, onPointerMove, onPointerUp, onCancel, ignoreClick }: Props) {
-  const { t, chinese } = useUI();
+  const { t, chinese, showDeadlines, setShowDeadlines } = useUI();
   const deadlines = kind === 'deadlines';
+  // Deadline references never occupy a scheduled slot or change drag ordering.
+  const overlay = useMemo(() => showDeadlines && !deadlines ? groupByDay(sources, 'deadlines') : null,
+    [showDeadlines, deadlines, sources]);
   const due = !deadlines && draggedTask ? dateFor(draggedTask, 'deadlines') : undefined;
   const late = due && drop && drop.day > due;
   const [today, setToday] = useState(() => localDay());
@@ -92,6 +95,7 @@ export default function TimeQueue({ active, kind, draggedTask, groups, unavailab
   }, []);
 
   const days = new Set(groups.keys());
+  overlay?.forEach((_, day) => days.add(day));
   for (let i = 0; i < span; i++) days.add(offsetDay(start, i));
   const ordered = Array.from(days).sort();
   function jump(day: string) {
@@ -117,6 +121,22 @@ export default function TimeQueue({ active, kind, draggedTask, groups, unavailab
     setExpanded(next);
   }
 
+  function taskLabel({ node, source, tags = [] }: QueueEntry, day: string, done: boolean, nested = false) {
+    const label = node.title || t('Untitled task');
+    const deadline = overlay && dateFor(node, 'deadlines');
+    const title = [...tags, label].join(' · ');
+    const dueLabel = deadline && t('Due {day}', { day: deadline });
+    return <button className="queue-link" onClick={() => onReveal(node.id, source.id)}
+      title={dueLabel || t('Show in task tree')} aria-label={t('Show {title} in task tree', { title }) + (dueLabel ? ', ' + dueLabel : '')}>
+      {!nested && source.name && <span className="queue-space">{source.name}</span>}
+      {tags.map(tag => <span key={tag} className={`queue-tag tool-color-${toolColor(tag)}`}>#{tag}</span>)}
+      <span className={done ? 'queue-done' : ''}>{label}</span>
+      {deadline && <time className="queue-due" dateTime={deadline}>
+        <EditorIcon name="flag" />{deadline === day ? t('Due') : deadline}
+      </time>}
+    </button>;
+  }
+
   function entry(item: QueueEntry, day: string, position?: number, parent = '') {
     const { node, source, tags = [] } = item;
     const key = JSON.stringify([source.id, node.id]);
@@ -130,7 +150,6 @@ export default function TimeQueue({ active, kind, draggedTask, groups, unavailab
     let marker = '';
     if (slot === position) marker = 'drop-before';
     if (slot === siblings.length && position === slot - 1) marker = 'drop-after';
-    const reveal = () => onReveal(node.id, source.id);
     const done = preview === node ? !node.done : node.done || checking.has(node);
     const click = t(node.children.length ? 'Click: expand/collapse' : 'Click: complete/reopen');
     return <li key={key} data-queue-index={position} className={marker}>
@@ -159,12 +178,7 @@ export default function TimeQueue({ active, kind, draggedTask, groups, unavailab
             if (position + delta >= 0 && position + delta < siblings.length)
               onArrange({ day, slot: position + (delta > 0 ? 2 : -1) }, item);
           }} />
-        <button className="queue-link" onClick={reveal}
-          title={t('Show in task tree')} aria-label={t('Show {title} in task tree', { title: contextLabel })}>
-          {!nested && source.name && <span className="queue-space">{source.name}</span>}
-          {tags.map(tag => <span key={tag} className={`queue-tag tool-color-${toolColor(tag)}`}>#{tag}</span>)}
-          <span className={done ? 'queue-done' : ''}>{label}</span>
-        </button>
+        {taskLabel(item, day, done, nested)}
         {!nested && <button className="queue-remove" title={t(deadlines ? 'Remove deadline' : 'Remove from queue')}
           aria-label={t(deadlines ? 'Remove deadline for {title}' : 'Remove {title} from queue', { title: contextLabel })} onClick={() => onArrange(undefined, item)}>×</button>}
       </div>
@@ -181,7 +195,13 @@ export default function TimeQueue({ active, kind, draggedTask, groups, unavailab
       <button aria-label={t('Next week')} title={t('Next week')} onClick={() => jump(offsetDay(start, 7))}>›</button>
     </div>
     <div className="queue-hint">
-      <p aria-hidden={!!due}>{t(deadlines ? 'Drag to set a deadline. + sets it for the selection.' : 'Drag handles to a date or between tasks. + adds the selection.')}</p>
+      {deadlines ? <p>{t('Drag to set a deadline. + sets it for the selection.')}</p> :
+        <div className="queue-options" style={{ visibility: due ? 'hidden' : 'visible' }}>
+          <span>{t('Drag to schedule or use +')}</span>
+          <label className="setting-toggle">{t('Show deadlines')}
+            <input type="checkbox" checked={showDeadlines} onChange={e => setShowDeadlines(e.target.checked)} />
+          </label>
+        </div>}
       <div className="due-hint" role="status">
         {due && <><EditorIcon name="flag" />{t('Due {day}', { day: due })}{late && <strong>{t('After deadline')}</strong>}</>}
       </div>
@@ -190,6 +210,8 @@ export default function TimeQueue({ active, kind, draggedTask, groups, unavailab
     <div className="queue-days" ref={list}>
       {ordered.map((day, i) => {
         const entries = groups.get(day);
+        const references = overlay?.get(day)?.filter(({ node }) => dateFor(node, 'schedule') !== day);
+        const count = (entries?.length ?? 0) + (references?.length ?? 0);
         const folded = foldedDays.has(day);
         const label = format.format(new Date(day));
         const gap = i > 0 && offsetDay(ordered[i - 1], 1) !== day;
@@ -198,12 +220,12 @@ export default function TimeQueue({ active, kind, draggedTask, groups, unavailab
           {(gap || (i > 0 && day.slice(0, 4) !== ordered[i - 1].slice(0, 4))) &&
             <div className="queue-year">{gap && '··· '}{day.slice(0, 4)}</div>}
           <div className="queue-date">
-            <button className="queue-date-toggle" disabled={!entries} aria-expanded={entries ? !folded : undefined}
+            <button className="queue-date-toggle" disabled={!count} aria-expanded={count ? !folded : undefined}
               onClick={() => onToggleDay(day)}>
               <EditorIcon name="down" />
               <time dateTime={day} aria-current={day === today ? 'date' : undefined}>{label}</time>
               {day === today && <span>{t('Today')}</span>}
-              {folded && entries && <span>{entries.length}</span>}
+              {folded && count > 0 && <span>{count}</span>}
             </button>
             {marked && <span className="due-marker"><EditorIcon name="flag" />{t('Due')}</span>}
             <button disabled={!selected.size} title={t(deadlines ? 'Set deadline for selection' : 'Schedule selected tasks')}
@@ -211,6 +233,11 @@ export default function TimeQueue({ active, kind, draggedTask, groups, unavailab
               onClick={() => onArrange({ day })}>+</button>
           </div>
           {entries && !folded && <ul>{entries.map((item, i) => entry(item, day, i))}</ul>}
+          {!folded && !!references?.length && <div className="queue-deadlines">
+            {references.map(item => <div className="queue-item" key={JSON.stringify([item.source.id, item.node.id])}>
+              {taskLabel(item, day, item.node.done)}
+            </div>)}
+          </div>}
         </section>;
       })}
       <button className="queue-more" onClick={() => jump(offsetDay(start, span))}>{t('Next six weeks')} ↓</button>

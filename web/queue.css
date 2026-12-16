@@ -53,13 +53,14 @@ main.with-queue { max-width: 1370px; }
 }
 .time-queue button:hover:not(:disabled) { color: var(--accent); background: var(--selection); }
 .time-queue :focus-visible { outline-offset: -2px; }
-.queue-hint, .time-queue [role=alert] { padding: 0 16px 10px; color: var(--muted); font-size: 12px; }
+.queue-hint, .time-queue [role=alert] { padding: 0 16px 6px; color: var(--muted); font-size: 12px; }
 /* Keep the same date under the pointer when the drag replaces the hint. */
 .queue-hint { display: grid; }
 .queue-hint > * { grid-area: 1 / 1; }
-.queue-hint p[aria-hidden=true] { visibility: hidden; }
+.queue-options, .queue-options .setting-toggle { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.queue-options .setting-toggle { width: auto; margin-inline: 0; min-height: 30px; flex: none; color: var(--text); }
 .due-hint, .queue-date .due-marker { display: flex; align-items: center; gap: 5px; }
-.due-hint { color: var(--warning-text); font-weight: 600; }
+.due-hint { color: var(--warning-text); font-weight: 600; pointer-events: none; }
 .due-hint strong { margin-left: auto; color: var(--danger); }
 .due-hint .editor-icon, .due-marker .editor-icon { width: 14px; height: 14px; }
 .time-queue [role=alert] { color: var(--danger); }
@@ -113,6 +114,24 @@ main.with-queue { max-width: 1370px; }
 .queue-space, .queue-tag { display: inline-block; max-width: 100%; margin-right: 5px; vertical-align: middle; }
 .queue-tag { background: var(--tool-bg); color: var(--tool-fg); font-size: 11px; font-weight: 600; padding: 2px 6px; border-radius: 6px; }
 .queue-done { color: var(--muted); text-decoration: line-through; }
+.queue-due {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 5px;
+  vertical-align: middle;
+  padding: 2px 5px;
+  border-radius: 6px;
+  background: var(--warning);
+  color: var(--warning-text);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.queue-due .editor-icon { width: 12px; height: 12px; }
+.queue-deadlines { margin: 4px 0 0 7px; padding-left: 7px; border-left: 2px solid var(--warning-border); }
+.queue-deadlines .queue-item { min-height: 30px; }
+.queue-deadlines .queue-item::before { content: none; }
 .queue-item.current .queue-link { color: var(--accent); font-weight: 600; }
 
 .queue-more { margin: 12px; }

@@ -138,3 +138,4 @@ Issues and PRs hold individual discussions. This tree tracks milestones, not Git
   - [x] Show the due date during scheduling and warn when dragging past it
   - [x] Preserve both date lists in Markdown and JSON with independent export controls
   - [x] Verify 184 tests, TypeScript, both builds, Firefox drag and layout checks, and VS Code integration
+  - [x] Add an optional deadline display in Queue and remember the choice locally. Verify same-day entries, independent scheduling, Firefox layouts and VS Code.

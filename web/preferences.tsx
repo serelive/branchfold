@@ -2,8 +2,9 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { chinese } from './translations';
 import type { Filters, Visibility } from './outlineOperations';
 
-type Preferences = { dark: boolean; chinese: boolean; filters: Filters };
+type Preferences = { dark: boolean; chinese: boolean; showDeadlines: boolean; filters: Filters };
 type UI = Preferences & { setDark: (value: boolean) => void; setChinese: (value: boolean) => void;
+  setShowDeadlines: (value: boolean) => void;
   setFilter: (key: keyof Filters, mode: Visibility) => void; t: (text: string, values?: Record<string, string | number>) => string };
 const Context = createContext<UI | null>(null);
 export const PREFERENCES_KEY = 'branchfold.appearance.v1';
@@ -12,9 +13,9 @@ function Provider({ children }: { children: ReactNode }) {
     try {
       const stored = JSON.parse(localStorage.getItem(PREFERENCES_KEY) ?? '{}');
       const mode = (value: unknown) => value === 'show' || value === 'hide' ? value : 'manual';
-      return { dark: stored?.dark === true, chinese: stored?.chinese === true,
+      return { dark: stored?.dark === true, chinese: stored?.chinese === true, showDeadlines: stored?.showDeadlines === true,
         filters: { projects: mode(stored?.filters?.projects), tasks: mode(stored?.filters?.tasks) } };
-    } catch { return { dark: false, chinese: false, filters: { projects: 'manual', tasks: 'manual' } }; }
+    } catch { return { dark: false, chinese: false, showDeadlines: false, filters: { projects: 'manual', tasks: 'manual' } }; }
   });
   useEffect(() => {
     document.documentElement.dataset.theme = preferences.dark ? 'dark' : 'light';
@@ -23,6 +24,7 @@ function Provider({ children }: { children: ReactNode }) {
   }, [preferences]);
   const t: UI['t'] = (text, values = {}) => (preferences.chinese ? chinese[text] ?? text : text).replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match));
   return <Context.Provider value={{ ...preferences, t, setDark: dark => setPreferences(p => ({ ...p, dark })), setChinese: chinese => setPreferences(p => ({ ...p, chinese })),
+    setShowDeadlines: showDeadlines => setPreferences(p => ({ ...p, showDeadlines })),
     setFilter: (key, mode) => setPreferences(p => ({ ...p, filters: { ...p.filters, [key]: mode } })) }}>{children}</Context.Provider>;
 }
 export function PreferencesProvider({ children }: { children: ReactNode }) {

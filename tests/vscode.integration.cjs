@@ -70,6 +70,10 @@ exports.run = async function () {
           await waitFor(() => document.querySelector('.queue-day:nth-child(2) .queue-link')?.textContent === 'Child');
           document.querySelector('.queue-trigger').click();
           await waitFor(() => document.querySelector('.queue-day:first-child .queue-link')?.textContent === 'Child');
+          document.querySelector('.queue-options input').click();
+          await waitFor(() => document.querySelector('.queue-day:first-child .queue-due') && document.querySelector('.queue-day:nth-child(2) .queue-deadlines'));
+          document.querySelector('.queue-options input').click();
+          await waitFor(() => !document.querySelector('.queue-due'));
           document.querySelector('.deadline-trigger').click();
           await waitFor(() => document.querySelector('.queue-day:nth-child(2) .queue-link'));
           document.querySelector('button[title="Undo"]').click();

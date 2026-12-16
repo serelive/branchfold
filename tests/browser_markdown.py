@@ -238,7 +238,7 @@ def drag_queue(source, target, dy=0):
   return {'type':'pointerMove', 'duration':duration, 'origin':js('return document.querySelector(arguments[0])', selector), 'x':0, 'y':y}
  pointer_actions([move(source, 0, 0), {'type':'pointerDown','button':0}, move(target, 200, dy), {'type':'pointerUp','button':0}])
 def queued(day):
- return js('return [...document.querySelectorAll(arguments[0]+" .queue-link span:last-child")].map(x=>x.textContent)',day)
+ return js('return [...document.querySelectorAll(arguments[0]+" .queue-link span:last-of-type")].map(x=>x.textContent)',day)
 first, second = ['.queue-day:nth-child(%d)' % n for n in [1,2]]
 drag_queue('[data-row-id="Workshop"] .node-control', first+' time')
 assert queued(first)==['Shopping','Workshop'],queued(first)
@@ -608,8 +608,21 @@ assert not js('return document.querySelector(".due-hint strong")')
 pointer_actions([{'type':'pointerUp','button':0}])
 assert queued(first)==['Submit']
 work_date=stored()[0]['children'][0]['metadata']['queueDate']
+before=stored()
+click('.queue-options input')
+assert js('return document.querySelector(".queue-item .queue-due").dateTime')==deadline
+assert queued(first)==['Submit'] and queued(second)==['Submit']
+assert not js('return document.querySelector(".queue-deadlines .queue-handle, .queue-deadlines .queue-remove")')
+assert stored()==before
+(ARTIFACTS/'queue-show-deadlines.png').write_bytes(base64.b64decode(req('/screenshot')))
 req('/refresh',{})
 wait('document.querySelector(".deadline-trigger")')
+click('.queue-trigger')
+assert js('return document.querySelector(".queue-options input").checked')
+assert queued(second)==['Submit']
+click('.queue-options input')
+assert queued(second)==[] and queued(first)==['Submit']
+assert stored()==before
 click('.deadline-trigger')
 assert queued(second)==['Submit']
 drag_queue('.queue-handle',third+' time')
@@ -621,4 +634,12 @@ assert queued(third)==['Submit']
 for width in [320,375,580,650,760]:
  req('/window/rect', {'width':width,'height':800})
  assert js('return document.documentElement.scrollWidth<=innerWidth'),width
+click('.queue-trigger')
+click('.queue-options input')
+# Firefox may clamp the desktop window to 500px. Constrain the editor as well.
+for width in [320,375,760,1200]:
+ js('document.querySelector("main").style.width = arguments[0] + "px"',width)
+ req('/window/rect', {'width':width,'height':800})
+ assert js('return [...document.querySelectorAll(".time-queue,.queue-options,.queue-days")].every(el=>el.scrollWidth<=el.clientWidth)'),width
+print('PASS: show deadlines in Queue, reload, independent dates and narrow layouts')
 print('PASS: drag deadlines, due markers and late indication, separate rescheduling, reload, undo and narrow layouts')

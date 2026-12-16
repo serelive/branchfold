@@ -66,6 +66,8 @@ Choose **Deadlines** beside **Queue** and drag a task onto its due date. You can
 
 Use **Queue** to plan when to work. For example, set a deadline of Friday and schedule the task for Wednesday. Moving the work to Thursday keeps the Friday deadline. Both views share completion, inherited tags and the original task.
 
+Turn on **Show deadlines** in **Queue** to see the Friday deadline beside Wednesday’s task and a flagged reminder on Friday. Unscheduled tasks also appear on their due dates. A task scheduled for its due date appears once with a **Due** flag. Click a reminder to open the task, or switch to **Deadlines** to change its due date. The switch starts off and remembers your choice locally.
+
 While dragging a task from the outline or a scheduled entry in **Queue**, look for a flag on the due day. The header shows the exact date even when that day is offscreen. Hovering over a later day shows **After deadline**. You can still drop there. For a group drag, the flag follows the task whose handle you grabbed. Each task has its own deadline, independent of its ancestors.
 
 ### Give queued tasks context

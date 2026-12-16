@@ -16,7 +16,7 @@ const scheduled = (title: string, queueOrder?: number) => ({
 });
 const byDay = (forest: Forest) => groupByDay([{ forest }]).get(day)!;
 const button = (label: string) => screen.getByLabelText(label);
-const order = () => Array.from(document.querySelectorAll('.queue-link span:last-child'), el => el.textContent);
+const order = () => Array.from(document.querySelectorAll('.queue-link span:last-of-type'), el => el.textContent);
 
 afterEach(() => {
   cleanup();
@@ -240,6 +240,46 @@ it('edits a queue tag on an unscheduled ancestor with cancel, removal, undo and 
   expect(button('Show Proposal · Submit in task tree')).toBeTruthy();
   await user.keyboard('{Control>}{Shift>}z{/Shift}{/Control}');
   expect(loadForest(localStorage)).toEqual([project]);
+});
+
+it('shows deadlines in Queue by preference, merges same-day rows and keeps dates independent', () => {
+  const rows = [
+    { ...task('Write'), metadata: { queueDate: day, deadlineDate: tomorrow } },
+    { ...task('Read'), metadata: { queueDate: day, deadlineDate: day } },
+    scheduled('Rest', 4),
+  ];
+  const other = [{ ...task('Review'), id: 'Write', metadata: { deadlineDate: tomorrow, queueTag: 'Lab' } }];
+  openQueue(rows, other);
+  const toggle = () => screen.getByRole('checkbox', { name: 'Show deadlines' }) as HTMLInputElement;
+  expect(toggle().checked).toBe(false);
+  expect(document.querySelector('.queue-due')).toBeNull();
+  fireEvent.click(toggle());
+  const today = document.querySelector('[data-queue-day="' + day + '"]')!;
+  const next = document.querySelector('[data-queue-day="' + tomorrow + '"]')!;
+  expect(today.querySelectorAll('.queue-link')).toHaveLength(3);
+  expect(Array.from(today.querySelectorAll('.queue-due'), el => el.textContent)).toEqual([tomorrow, 'Due']);
+  expect(next.querySelectorAll('.queue-deadlines .queue-link')).toHaveLength(2);
+  expect(next.querySelector('.queue-handle, .queue-remove, [data-queue-index]')).toBeNull();
+  expect(next.querySelector('.queue-tag')?.textContent).toBe('#Lab');
+  expect(order()).toEqual(['Write', 'Read', 'Rest', 'Write', 'Review']);
+  fireEvent.click(next.querySelector('.queue-date-toggle')!);
+  expect(next.querySelector('.queue-link')).toBeNull();
+  expect(next.querySelector('.queue-date-toggle')?.textContent).toContain('2');
+  expect(loadForest(localStorage)).toEqual(rows);
+  expect(loadForest(localStorage, 'other')).toEqual(other);
+  cleanup();
+  render(<App />);
+  fireEvent.click(button('Queue'));
+  expect(toggle().checked).toBe(true);
+  fireEvent.click(button('Deadlines'));
+  expect(screen.queryByText('Show deadlines')).toBeNull();
+  fireEvent.click(button('Remove deadline for Write'));
+  fireEvent.click(button('Queue'));
+  expect(document.querySelectorAll('.queue-deadlines .queue-link')).toHaveLength(1);
+  expect(loadForest(localStorage)[0].metadata).toEqual({ queueDate: day });
+  fireEvent.click(toggle());
+  expect(document.querySelector('.queue-due, .queue-deadlines')).toBeNull();
+  expect(order()).toEqual(['Write', 'Read', 'Rest']);
 });
 
 it('keeps deadlines separate from schedules through date edits, folds, undo and removal', () => {
