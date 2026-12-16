@@ -29,8 +29,12 @@ exports.run = async function () {
         }});
         localStorage.removeItem('branchfold.appearance.v1');
         const waitFor = predicate => new Promise((resolve, reject) => {
-          let attempts = 0;
-          const tick = () => { if (predicate()) resolve(); else if (++attempts > 300) reject(new Error('Appearance probe timed out')); else requestAnimationFrame(tick); };
+          const end = performance.now() + 8000;
+          const tick = () => {
+            if (predicate()) resolve();
+            else if (performance.now() > end) reject(new Error('Webview timed out waiting for ' + predicate));
+            else requestAnimationFrame(tick);
+          };
           tick();
         });
         const sample = () => ({ theme: document.documentElement.dataset.theme,
@@ -45,6 +49,18 @@ exports.run = async function () {
           document.querySelector('.queue-date button:last-child').click();
           await waitFor(() => document.querySelector('.queue-link')?.textContent === 'Child');
           if (document.querySelector('.queue-space')) throw new Error('Document queue contains a browser workspace');
+          document.querySelector('.deadline-trigger').click();
+          await waitFor(() => document.querySelector('.deadline-trigger[aria-pressed=true]') && !document.querySelector('.queue-link'));
+          document.querySelector('.queue-day:nth-child(2) .queue-date button:last-child').click();
+          await waitFor(() => document.querySelector('.queue-day:nth-child(2) .queue-link')?.textContent === 'Child');
+          document.querySelector('.queue-trigger').click();
+          await waitFor(() => document.querySelector('.queue-day:first-child .queue-link')?.textContent === 'Child');
+          document.querySelector('.deadline-trigger').click();
+          await waitFor(() => document.querySelector('.queue-day:nth-child(2) .queue-link'));
+          document.querySelector('button[title="Undo"]').click();
+          await waitFor(() => !document.querySelector('.queue-link'));
+          document.querySelector('.queue-trigger').click();
+          await waitFor(() => document.querySelector('.queue-link')?.textContent === 'Child');
           const tagRoot = document.querySelector('[role="treeitem"][aria-label="Original"]');
           tagRoot.focus();
           tagRoot.dispatchEvent(new KeyboardEvent('keydown', { key: 'q', bubbles: true }));
@@ -212,7 +228,7 @@ exports.run = async function () {
     ]);
     passed.push('document project archive and subtask hiding support undo');
     passed.push('goal map links only the document root and supports undo');
-    passed.push('document queue inherits an ancestor tag, schedules and completes tasks, and supports undo');
+    passed.push('document deadlines and schedules are independent, with inherited tags, completion and undo');
     passed.push('real webview renders tasks and preserves Branchfold colors through light/dark/light switching');
     passed.push('tool badges survive theme switches and narrow layout; tool editor focuses and cancels');
     passed.push('real VS Code webview loads built assets and completes host handshake');

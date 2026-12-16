@@ -11,7 +11,7 @@ import { CATALOG_KEY } from '../web/toolCatalog';
 const spaces = [{ id: 'main', name: 'Other' }, { id: 'r', name: '研究 #1 & <lab>' }, { id: 'e', name: 'Empty' }];
 const index = { active: 'r', spaces };
 const catalog = { names: ['Unused', 'VSCode'], manual: true };
-const forest = [{ id: 'a', title: 'Paper', done: true, metadata: { archived: true, queueTag: 'Thesis' },
+const forest = [{ id: 'a', title: 'Paper', done: true, metadata: { archived: true, queueTag: 'Thesis', deadlineDate: '2027-02-04', deadlineOrder: 2 },
   children: [{ id: 'b', title: 'Read', done: true, tool: 'VSCode', children: [],
     metadata: { hidden: true, extra: 'keep', queueDate: '2026-12-18', queueOrder: 3 } }] }];
 const other = [{ id: 'a', title: 'Private', done: false, children: [], metadata: { queueDate: '2026-12-18', queueOrder: 1 } }];
@@ -147,3 +147,15 @@ it('restores excluded goals and queue as empty while retaining tasks and tools',
   expect(project.children[0]).toMatchObject({ title: 'Read', tool: 'VSCode' });
   expect(project.children[0].metadata).toEqual({ hidden: true, extra: 'keep' });
 });
+
+for (const format of ['md', 'json'] as const) {
+  it(`filters deadline data separately from queue data in ${format}`, () => {
+    for (const all of [true, false]) for (const deadlines of [true, false]) {
+      const raw = browserExport(index, forest, catalog, all, { goals: true, queue: !deadlines, deadlines }, format);
+      expect(raw.includes('deadlineDate')).toBe(deadlines);
+      expect(raw.includes('deadlineOrder')).toBe(deadlines);
+      expect(raw.includes('queueDate')).toBe(!deadlines);
+      if (all) expect(previewRestore(read(raw, format), index).deadlines).toBe(deadlines ? 1 : 0);
+    }
+  });
+}

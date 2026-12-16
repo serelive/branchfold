@@ -15,7 +15,7 @@ Branchfold is an experimental, local-first task tree editor. Break a rough objec
 - [Export a PDF](docs/user-guide.md#export-a-pdf) of a workspace, project or subtree from Settings or by dragging a task.
 - [Archive finished projects and hide subtasks](docs/user-guide.md#archive-projects-and-hide-subtasks) with separate visibility controls.
 - A [goal map](docs/user-guide.md#long-term-goals) that connects long-term goals to deliverable projects. Select a card to trace its paths in both directions, or use **Auto-layout** to reduce crossings.
-- A [time queue](docs/user-guide.md#time-queue) for scheduling and reordering tasks by day. [Inherited tags](docs/user-guide.md#give-queued-tasks-context) identify each task’s branch across browser workspaces or within a VS Code document.
+- A [time queue](docs/user-guide.md#time-queue) for planning work and a separate [Deadlines view](docs/user-guide.md#deadlines) for due dates. Dragging a task in Queue highlights its deadline. [Inherited tags](docs/user-guide.md#give-queued-tasks-context) identify each task’s branch across browser workspaces or within a VS Code document.
 - Explicit file saving and conflict recovery in VS Code.
 
 Markdown imports extract checklist tasks. **Markdown export and extension Save omit headings, separate notes and other unstructured content.** Opening a file leaves it unchanged. See [saving and recovery](docs/user-guide.md#saving-and-recovery) before editing a mixed-content document.
@@ -46,7 +46,7 @@ Run **Branchfold: Open Markdown Task Document** from the Command Palette. The ex
 
 ## Data and backups
 
-The web app stores workspaces and one shared goal map in your browser profile. It does not sync devices or update imported files. Localhost and the hosted site have separate storage. Before clearing site data, open **Settings → Import and export**, choose **All information**, leave goals and queue enabled, and export one Markdown or JSON backup. To share a single tree, choose **Current workspace** and select whether to include its ancestor goals and queue entries.
+The web app stores workspaces and one shared goal map in your browser profile. It does not sync devices or update imported files. Localhost and the hosted site have separate storage. Before clearing site data, open **Settings → Import and export**, choose **All information**, leave goals, queue and deadlines enabled, and export one Markdown or JSON backup. To share a single tree, choose **Current workspace** and select whether to include its ancestor goals, queue entries and deadlines.
 
 In VS Code, each document has its own map. **Save document** writes the checklist and map together. The extension keeps drafts for recovery.
 

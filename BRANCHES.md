@@ -1,6 +1,6 @@
 # Branchfold development tree
 
-Current focus: review inherited queue tags with real projects. Next, check the queue and outline drag targets on a touch device.
+Current focus: review planning with separate scheduled dates and deadlines. Next, check the deadline indicator and queue drag targets on a touch device.
 
 Issues and PRs hold individual discussions. This tree tracks milestones, not Git branches or automatic authorization. See [product direction](docs/product-decisions.md) and [completed branch-1 history](docs/archive/BRANCHES_b1_v3.md).
 
@@ -129,3 +129,10 @@ Issues and PRs hold individual discussions. This tree tracks milestones, not Git
   - [x] Add, change and remove a branch tag by dragging or pressing Q
   - [x] Derive tags from the current path, preserving explicit tags in Markdown and JSON with queue data
   - [x] Verify 178 tests, TypeScript, both builds, Firefox drag and keyboard interactions, and VS Code inheritance and undo
+  - [x] Merge b9 into main and verify CI and GitHub Pages for `f735ec2`
+
+- [x] b10: [separate deadlines from scheduled work](docs/user-guide.md#deadlines)
+  - [x] Assign, reorder and clear deadlines independently of scheduled dates
+  - [x] Show the due date during scheduling and warn when dragging past it
+  - [x] Preserve both date lists in Markdown and JSON with independent export controls
+  - [x] Verify 184 tests, TypeScript, both builds, Firefox drag and layout checks, and VS Code integration

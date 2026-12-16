@@ -567,3 +567,47 @@ assert queue_tags()==['#Methods']
 button('Undo')
 assert queue_tags()==['#Research','#Methods']
 print('PASS: inherited queue tags via drag and Q, reload, removal and undo')
+
+# A deadline and a work date point to the same source task, with separate ordering.
+js('localStorage.clear()')
+load([task('Application',task('Submit')),task('Slides')])
+click('.deadline-trigger')
+third = '.queue-day:nth-child(3)'
+drag_queue('[data-row-id="Submit"] .node-control',second+' time')
+assert queued(second)==['Submit']
+deadline = js('return document.querySelector(arguments[0]).dateTime', second+' time')
+assert stored()[0]['children'][0]['metadata']=={'deadlineDate':deadline,'deadlineOrder':1}
+click('.queue-trigger')
+assert not js('return document.querySelector(".queue-link")')
+def preview_deadline(handle, target):
+ before=js('return document.querySelector(arguments[0]).getBoundingClientRect().y',target)
+ pointer_actions([point_to(handle), {'type':'pointerDown','button':0}, point_to(target)])
+ wait('document.querySelector(".due-marker")')
+ assert js('return document.querySelector(".due-day").dataset.queueDay') == deadline
+ assert js('return document.querySelector(".due-hint").textContent.includes(arguments[0])',deadline)
+ assert js('return document.querySelector(arguments[0]).getBoundingClientRect().y',target)==before
+preview_deadline('[data-row-id="Submit"] .node-control',third+' time')
+assert js('return document.querySelector(".due-hint strong").textContent')=='After deadline'
+(ARTIFACTS/'deadline-preview.png').write_bytes(base64.b64decode(req('/screenshot')))
+pointer_actions([{'type':'pointerUp','button':0}])
+assert queued(third)==['Submit']
+assert not js('return document.querySelector(".due-marker")')
+preview_deadline('.queue-handle',first+' time')
+assert not js('return document.querySelector(".due-hint strong")')
+pointer_actions([{'type':'pointerUp','button':0}])
+assert queued(first)==['Submit']
+work_date=stored()[0]['children'][0]['metadata']['queueDate']
+req('/refresh',{})
+wait('document.querySelector(".deadline-trigger")')
+click('.deadline-trigger')
+assert queued(second)==['Submit']
+drag_queue('.queue-handle',third+' time')
+assert queued(third)==['Submit']
+button('Remove deadline for Submit')
+assert stored()[0]['children'][0]['metadata']=={'queueDate':work_date,'queueOrder':1}
+button('Undo')
+assert queued(third)==['Submit']
+for width in [320,375,580,650,760]:
+ req('/window/rect', {'width':width,'height':800})
+ assert js('return document.documentElement.scrollWidth<=innerWidth'),width
+print('PASS: drag deadlines, due markers and late indication, separate rescheduling, reload, undo and narrow layouts')

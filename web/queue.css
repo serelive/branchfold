@@ -1,13 +1,15 @@
-.outline-editor .queue-trigger {
+.queue-switch { display: flex; margin-left: 10px; }
+.queue-switch button {
   display: flex;
   align-items: center;
   gap: 7px;
-  margin-left: 10px;
   padding: 6px 10px;
   height: 34px;
   font-weight: 500;
 }
-.queue-trigger[aria-pressed=true] { background: var(--selection); color: var(--accent); border-color: var(--path); }
+.queue-switch .queue-trigger { border-radius: 7px 0 0 7px; }
+.queue-switch .deadline-trigger { border-radius: 0 7px 7px 0; margin-left: -1px; }
+.queue-switch button[aria-pressed=true] { position: relative; background: var(--selection); color: var(--accent); border-color: var(--path); }
 main.with-queue { max-width: 1370px; }
 .with-queue .editor-layout {
   display: grid;
@@ -52,6 +54,14 @@ main.with-queue { max-width: 1370px; }
 .time-queue button:hover:not(:disabled) { color: var(--accent); background: var(--selection); }
 .time-queue :focus-visible { outline-offset: -2px; }
 .queue-hint, .time-queue [role=alert] { padding: 0 16px 10px; color: var(--muted); font-size: 12px; }
+/* Keep the same date under the pointer when the drag replaces the hint. */
+.queue-hint { display: grid; }
+.queue-hint > * { grid-area: 1 / 1; }
+.queue-hint p[aria-hidden=true] { visibility: hidden; }
+.due-hint, .queue-date .due-marker { display: flex; align-items: center; gap: 5px; }
+.due-hint { color: var(--warning-text); font-weight: 600; }
+.due-hint strong { margin-left: auto; color: var(--danger); }
+.due-hint .editor-icon, .due-marker .editor-icon { width: 14px; height: 14px; }
 .time-queue [role=alert] { color: var(--danger); }
 .queue-days { position: relative; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; border-top: 1px solid var(--border); }
 .queue-day { padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--border); }
@@ -60,6 +70,8 @@ main.with-queue { max-width: 1370px; }
 .queue-date time { font-size: 13px; font-weight: 600; }
 .queue-date time[aria-current] { color: var(--accent); }
 .queue-date span, .queue-space { font-size: 11px; padding: 2px 6px; border-radius: 6px; background: var(--selection); color: var(--accent); font-weight: 600; }
+.queue-day.due-day { box-shadow: inset 3px 0 var(--warning-border); }
+.due-day .queue-date .due-marker { background: var(--warning); color: var(--warning-text); }
 .queue-date .queue-date-toggle {
   display: flex;
   flex: 1;
@@ -113,10 +125,16 @@ main.with-queue { max-width: 1370px; }
   .time-queue { position: static; max-height: 45dvh; }
   .queue-day { padding-block: 6px; }
 }
+@media (max-width: 680px) {
+  .queue-switch { margin-left: 4px; }
+  .queue-switch button { padding-inline: 7px; }
+  .queue-switch span { display: none; }
+}
 @media (max-width: 480px) {
-  .outline-editor .queue-trigger, .outline-editor .settings-trigger { margin-left: 3px; padding-inline: 7px; }
+  .outline-editor .settings-trigger { margin-left: 3px; padding-inline: 7px; }
   .outline-editor .settings-trigger span { position: absolute; clip-path: inset(50%); }
 }
 @media (max-width: 370px) {
-  .queue-trigger span { display: none; }
+  .queue-switch button, .outline-editor .settings-trigger { padding-inline: 4px; }
+  .brand .editor-icon { display: none; }
 }

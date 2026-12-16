@@ -241,3 +241,90 @@ it('edits a queue tag on an unscheduled ancestor with cancel, removal, undo and 
   await user.keyboard('{Control>}{Shift>}z{/Shift}{/Control}');
   expect(loadForest(localStorage)).toEqual([project]);
 });
+
+it('keeps deadlines separate from schedules through date edits, folds, undo and removal', () => {
+  const original = scheduled('Talk', 3);
+  openQueue([original]);
+  fireEvent.click(document.querySelector('.queue-date-toggle')!);
+  fireEvent.click(button('Deadlines'));
+  expect(order()).toEqual([]);
+  fireEvent.change(button('Jump to date'), { target: { value: tomorrow } });
+  fireEvent.click(button('Set deadline for ' + tomorrow));
+  expect(order()).toEqual(['Talk']);
+  expect(loadForest(localStorage)[0].metadata).toEqual({ ...original.metadata, deadlineDate: tomorrow, deadlineOrder: 1 });
+  fireEvent.click(button('Queue'));
+  expect((button('Jump to date') as HTMLInputElement).value).toBe(day);
+  expect(order()).toEqual([]);
+  fireEvent.click(document.querySelector('.queue-date-toggle')!);
+  fireEvent.click(button('Remove Talk from queue'));
+  expect(loadForest(localStorage)[0].metadata).toEqual({ deadlineDate: tomorrow, deadlineOrder: 1 });
+  fireEvent.click(button('Deadlines'));
+  expect((button('Jump to date') as HTMLInputElement).value).toBe(tomorrow);
+  fireEvent.click(button('Remove deadline for Talk'));
+  expect(loadForest(localStorage)[0].metadata).toBeUndefined();
+  fireEvent.click(screen.getByText('Undo'));
+  expect(order()).toEqual(['Talk']);
+  fireEvent.click(screen.getByText('Undo'));
+  fireEvent.click(button('Remove deadline for Talk'));
+  expect(loadForest(localStorage)).toEqual([original]);
+});
+
+it('reorders deadlines across workspaces independently of queue order and shares task completion', () => {
+  const due = (title: string, rank: number) => ({ ...task(title), id: 'same',
+    metadata: { queueDate: day, queueOrder: rank, deadlineDate: tomorrow, deadlineOrder: rank } });
+  openQueue([due('Lecture', 1)], [due('Errand', 2)]);
+  fireEvent.click(button('Deadlines'));
+  fireEvent.keyDown(button('Move deadline for Errand'), { ctrlKey: true, key: 'ArrowUp' });
+  expect(order()).toEqual(['Errand', 'Lecture']);
+  fireEvent.click(button('Move deadline for Errand'));
+  fireEvent.click(button('Queue'));
+  expect(order()).toEqual(['Lecture', 'Errand']);
+  expect(button('Move Errand in queue').getAttribute('aria-pressed')).toBe('true');
+  expect(loadForest(localStorage)[0].done).toBe(false);
+  fireEvent.click(screen.getByText('Undo'));
+  fireEvent.click(screen.getByText('Undo'));
+  expect(loadForest(localStorage, 'other')).toEqual([due('Errand', 2)]);
+});
+
+it('shows the dragged task’s own deadline, keeps an offscreen hint and clears it on cancel', () => {
+  const far = '2035-01-01';
+  const project = { ...task('Thesis', [scheduled('Draft', 1)]), metadata: { deadlineDate: day, queueTag: 'Study' } };
+  openQueue([project], [{ ...scheduled('Distant', 2), id: 'Thesis', metadata: { queueDate: day, deadlineDate: far } }]);
+  vi.stubGlobal('PointerEvent', MouseEvent);
+  function drag(handle: HTMLElement, check: () => void) {
+    handle.setPointerCapture = () => {};
+    handle.hasPointerCapture = () => false;
+    document.elementFromPoint = () => document.querySelector('[data-queue-day="' + tomorrow + '"]');
+    fireEvent.pointerDown(handle, { clientX: 10, button: 0 });
+    fireEvent.pointerMove(handle, { clientX: 30 });
+    check();
+    fireEvent.keyDown(handle, { key: 'Escape' });
+    fireEvent.pointerUp(handle, { clientX: 30 });
+    expect(document.querySelector('.due-day')).toBeNull();
+    expect(document.querySelector('.due-hint')!.textContent).toBe('');
+  }
+  drag(button('Move Distant in queue'), () => {
+    expect(screen.getByText('Due ' + far)).toBeTruthy();
+    expect(document.querySelector('.due-day')).toBeNull();
+  });
+  drag(button('Move Study · Draft in queue'), () => {
+    expect(document.querySelector('.due-hint')!.textContent).toBe('');
+  });
+  drag(button('Node control Thesis'), () => {
+    expect(screen.getByText('After deadline')).toBeTruthy();
+    expect(document.querySelector('.due-day')?.getAttribute('data-queue-day')).toBe(day);
+  });
+  expect(loadForest(localStorage)).toEqual([project]);
+});
+
+it('round-trips two independent date fields and ignores impossible dates', () => {
+  const rows = [{ ...task('Write'), tool: 'Notion', metadata: { queueDate: day, deadlineDate: tomorrow,
+    queueOrder: 5, deadlineOrder: 2, queueTag: 'Essay' } }, { ...task('Invalid'), metadata: { deadlineDate: '2027-02-29' } }];
+  for (const forest of [importMarkdown(exportMarkdown(rows)), parseForest(serializeForest(rows))]) {
+    expect(treeSignature(forest)).toEqual(treeSignature(rows));
+    const deadlines = groupByDay([{ forest }], 'deadlines');
+    expect([...deadlines.keys()]).toEqual([tomorrow]);
+    expect(deadlines.get(tomorrow)![0].tags).toEqual(['Essay']);
+    expect([...groupByDay([{ forest }]).keys()]).toEqual([day]);
+  }
+});

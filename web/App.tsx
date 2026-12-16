@@ -23,7 +23,7 @@ import GoalMap from './GoalMap';
 import { browserExport, exportNodes, previewRestore, readBackupFile } from './backup';
 import type { Graph } from './goals';
 import TimeQueue, { useQueue, queueTarget, type QueueView } from './TimeQueue';
-import { localDay, placeInQueue, queueDate, queueTag, setQueueTag, type QueueChanges, type QueueEntry, type QueueTarget } from './queue';
+import { localDay, placeInQueue, dateFor, queueTag, setQueueTag, type QueueChanges, type QueueEntry, type QueueKind, type QueueTarget } from './queue';
 
 function download(content: BlobPart, format: 'json' | 'md' | 'pdf', name: string) {
   const type = format === 'pdf' ? 'application/pdf' : format === 'json' ? 'application/json' : 'text/markdown;charset=utf-8';
@@ -53,8 +53,8 @@ type AppProps = {
   };
 };
 type QueueProps = {
-  queueOpen: boolean;
-  setQueueOpen: (open: boolean) => void;
+  panel: QueueKind | null;
+  setPanel: (panel: QueueKind | null) => void;
   queueView: RefObject<QueueView>;
 };
 type BrowserSpace = {
@@ -68,9 +68,10 @@ type BrowserSpace = {
 };
 
 export default function App(props: AppProps = {}) {
-  const [queueOpen, setQueueOpen] = useState(false);
+  const [panel, setPanel] = useState<QueueKind | null>(null);
   const queueView = useRef({ start: localDay(), scroll: 0 });
-  const queue = { queueOpen, setQueueOpen, queueView };
+  const deadlineView = useRef({ start: localDay(), scroll: 0 });
+  const queue = { panel, setPanel, queueView: panel === 'deadlines' ? deadlineView : queueView };
   return <PreferencesProvider>{props.document ? <Editor {...props} {...queue} /> : <BrowserEditor {...queue} />}</PreferencesProvider>;
 }
 
@@ -111,7 +112,7 @@ function BrowserEditor(queue: QueueProps) {
   return <Editor key={generation + ':' + active} {...queue} space={{ index, restored, sessions: sessions.current, tabScroll, reveal, setReveal, update }} />;
 }
 
-function Editor({ document: host, space, queueOpen, setQueueOpen, queueView }: AppProps & QueueProps & { space?: BrowserSpace }) {
+function Editor({ document: host, space, panel, setPanel, queueView }: AppProps & QueueProps & { space?: BrowserSpace }) {
   const { t, filters, setFilter } = useUI();
   const spaceId = space?.index.active;
   const catalogKey = workspaceKey(CATALOG_KEY, spaceId);
@@ -159,10 +160,12 @@ function Editor({ document: host, space, queueOpen, setQueueOpen, queueView }: A
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [queueDrag, setQueueDrag] = useState<QueueEntry | null>(null);
   const [queueDrop, setQueueDrop] = useState<QueueTarget | null>(null);
-  const [foldedDays, setFoldedDays] = useState(new Set<string>());
+  const kind = panel ?? 'schedule';
+  const [folds, setFolds] = useState({ schedule: new Set<string>(), deadlines: new Set<string>() });
+  const foldedDays = folds[kind];
   const [revision, refreshQueue] = useState(0);
   const [goalsOpen, setGoalsOpen] = useState(false);
-  const queue = useQueue(queueOpen || goalsOpen, forest, space?.index, revision);
+  const queue = useQueue(!!panel || goalsOpen, forest, space?.index, revision, kind);
   const [dropSpace, setDropSpace] = useState<string | null>(null);
   const [transfer, setTransfer] = useState<{ destination?: string; error?: string } | null>(null);
   const [drop, setDrop] = useState<Drop | null>(null);
@@ -175,6 +178,7 @@ function Editor({ document: host, space, queueOpen, setQueueOpen, queueView }: A
   const [exportAll, setExportAll] = useState(false);
   const [includeGoals, setIncludeGoals] = useState(true);
   const [includeQueue, setIncludeQueue] = useState(true);
+  const [includeDeadlines, setIncludeDeadlines] = useState(true);
   const [exportError, setExportError] = useState('');
   const [hasImportedGoals, setHasImportedGoals] = useState(false);
   const [pendingImport, setPendingImport] = useState<Forest | null>(null);
@@ -311,13 +315,13 @@ function Editor({ document: host, space, queueOpen, setQueueOpen, queueView }: A
   function toggleDay(day: string) {
     const next = new Set(foldedDays);
     if (next.has(day)) next.delete(day); else next.add(day);
-    setFoldedDays(next);
+    setFolds({ ...folds, [kind]: next });
   }
   function arrangeQueue(target?: QueueTarget, entry?: QueueEntry) {
     // A storage event can replace an inactive tree during a drag.
-    if (entry && !queue.groups.get(queueDate(entry.node) ?? '')?.includes(entry)) return;
+    if (entry && !queue.groups.get(dateFor(entry.node, kind) ?? '')?.includes(entry)) return;
     const items = entry ? [entry] : selectedRoots(forest, selectedIds).map(node => ({ node, source: queue.active }));
-    const changes = placeInQueue(items, target ? queue.groups.get(target.day) ?? [] : [], target);
+    const changes = placeInQueue(items, target ? queue.groups.get(target.day) ?? [] : [], target, kind);
     if (target && foldedDays.has(target.day)) toggleDay(target.day);
     applyQueueChanges(changes);
   }
@@ -336,7 +340,7 @@ function Editor({ document: host, space, queueOpen, setQueueOpen, queueView }: A
         setPendingCut(null); setTransfer(null); editGroup.current = null;
         refreshQueue(n => n + 1);
       } catch {
-        setTransfer({ error: 'Queue change failed. Check workspace storage and reload before retrying.' });
+        setTransfer({ error: kind === 'deadlines' ? 'Deadline change failed. Check workspace storage and reload before retrying.' : 'Queue change failed. Check workspace storage and reload before retrying.' });
         return false;
       }
     }
@@ -514,7 +518,7 @@ function Editor({ document: host, space, queueOpen, setQueueOpen, queueView }: A
   }
   function exportTree(format: 'json' | 'md') {
     setExportError('');
-    const options = { goals: includeGoals, queue: includeQueue };
+    const options = { goals: includeGoals, queue: includeQueue, deadlines: includeDeadlines };
     try {
       if (host) host.onExport({ forest: exportNodes(forest, options), format,
         graph: includeGoals && host.graph ? host.graph : { goals: [] } });
@@ -782,7 +786,7 @@ function Editor({ document: host, space, queueOpen, setQueueOpen, queueView }: A
       (event.currentTarget as HTMLElement).focus({ preventScroll: true });
       return;
     }
-    if ((space || queueOpen) && selectedIds.has(id) && selectedIds.size > 1) {
+    if ((space || panel) && selectedIds.has(id) && selectedIds.size > 1) {
       setEditingId(null); setSelectedId(id); setFocusRequest({ id, edit: false });
     } else focus(id);
   }
@@ -892,7 +896,7 @@ function Editor({ document: host, space, queueOpen, setQueueOpen, queueView }: A
   const movePrompt = selectedIds.size > 1
     ? t('Move {count} selected tasks to {name}', { count: selectedIds.size, name: dropName })
     : t('Move to {name}', { name: dropName });
-  return <main className={`outline-editor${goalsOpen ? ' with-goals' : queueOpen ? ' with-queue' : ''}`} onKeyDown={keyboard}>
+  return <main className={`outline-editor${goalsOpen ? ' with-goals' : panel ? ' with-queue' : ''}`} onKeyDown={keyboard}>
     <header>
       <h1 className="brand"><EditorIcon name="branch" />{t("Branchfold")}</h1>
       {!initial.error && <div className="toolbar">
@@ -912,8 +916,12 @@ function Editor({ document: host, space, queueOpen, setQueueOpen, queueView }: A
           {goalsOpen ? '← ' + t('Task tree') : <><EditorIcon name="goals" /><span>{t('Goals')}</span></>}
         </button>
         {!goalsOpen && <>
-        <button className="queue-trigger" aria-label={t('Queue')} title={t('Time queue')} aria-pressed={queueOpen}
-          onClick={() => setQueueOpen(!queueOpen)}><EditorIcon name="queue" /><span>{t('Queue')}</span></button>
+        <div className="queue-switch">
+          <button className="queue-trigger" aria-label={t('Queue')} title={t('Time queue')} aria-pressed={panel === 'schedule'}
+            onClick={() => setPanel(panel === 'schedule' ? null : 'schedule')}><EditorIcon name="queue" /><span>{t('Queue')}</span></button>
+          <button className="deadline-trigger" aria-label={t('Deadlines')} title={t('Deadlines')} aria-pressed={panel === 'deadlines'}
+            onClick={() => setPanel(panel === 'deadlines' ? null : 'deadlines')}><EditorIcon name="flag" /><span>{t('Deadlines')}</span></button>
+        </div>
         <SettingsPanel tools={<ToolCatalogSettings names={toolOptions} manual={catalog.manual} onChange={setCatalog} />}>
           <input ref={markdownInput} type="file" hidden accept=".md,.markdown,text/markdown,text/plain" aria-label={t("Markdown import")} onChange={event => { const file = event.target.files?.[0]; if (file) void readBackup(file, 'md'); event.target.value = ''; }} />
           <input ref={fileInput} type="file" hidden accept=".json,application/json" aria-label={t("JSON backup")} onChange={event => { const file = event.target.files?.[0]; if (file) void readBackup(file, 'json'); event.target.value = ''; }} />
@@ -947,6 +955,9 @@ function Editor({ document: host, space, queueOpen, setQueueOpen, queueView }: A
             </label>
             <label className="setting-toggle">{t('Include queue')}
               <input type="checkbox" checked={includeQueue} onChange={e => setIncludeQueue(e.target.checked)} />
+            </label>
+            <label className="setting-toggle">{t('Include deadlines')}
+              <input type="checkbox" checked={includeDeadlines} onChange={e => setIncludeDeadlines(e.target.checked)} />
             </label>
             {exportError && <p role="alert" className="warning">{t(exportError)}</p>}
             {(['md', 'json'] as const).map(format => <div key={format}>
@@ -1024,9 +1035,9 @@ function Editor({ document: host, space, queueOpen, setQueueOpen, queueView }: A
         {importError && <p role="alert" className="warning">{t("Backup not imported:")} {t(importError)}</p>}
         {restorePreview && space && <section className="import-preview" aria-label={t('Backup preview')}>
           <h3>{t('Replace all workspaces?')}</h3>
-          <p>{t('This replaces all workspaces, tool lists, goals and queue entries. Export a backup first. This cannot be undone.')}</p>
+          <p>{t('This replaces all workspaces, tool lists, goals, queue entries and deadlines. Export a backup first. This cannot be undone.')}</p>
           <ul>{restorePreview.summary.map(s => <li key={s.name}>{s.name} · {t('{tasks} tasks in {roots} roots.', { tasks: s.tasks, roots: s.roots })}</li>)}</ul>
-          <p>{t('Goals: {goals} · Queue entries: {queued}', { goals: restorePreview.goals, queued: restorePreview.queued })}</p>
+          <p>{t('Goals: {goals} · Queue entries: {queued} · Deadlines: {deadlines}', { goals: restorePreview.goals, queued: restorePreview.queued, deadlines: restorePreview.deadlines })}</p>
           <button disabled={saveError} onClick={() => {
             try { space.restored(restorePreview.restore()); }
             catch { setImportError('Restore failed. Check for newer changes or insufficient storage.'); }
@@ -1079,11 +1090,12 @@ function Editor({ document: host, space, queueOpen, setQueueOpen, queueView }: A
             action === 'pdf' ? t('PDF includes folded and hidden tasks.') :
             action === 'cell' && dragged.children.length ? t('Keep children in place') :
             action === 'subtree' ? t('Remove {count} tasks', { count: flatten([dragged]).length }) :
-            queueDrop ? t('Schedule on {day}', { day: queueDrop.day }) : dropSpace ? movePrompt :
+            queueDrop ? t(panel === 'deadlines' ? 'Set deadline for {day}' : 'Schedule on {day}', { day: queueDrop.day }) : dropSpace ? movePrompt :
             drop ? t('Drop {position} {title}', { position: t(drop.position), title: findNode(forest, drop.id)?.title || t('untitled task') }) :
             t('Drop to apply · Esc to cancel')} />}
       </section>
-      {queueOpen && <TimeQueue {...queue} view={queueView} drop={queueDrop} dragging={queueDrag}
+      {panel && <TimeQueue key={panel} {...queue} view={queueView} drop={queueDrop} dragging={queueDrag}
+        draggedTask={queueDrag?.node ?? dragged}
         foldedDays={foldedDays} onToggleDay={toggleDay}
         selected={selectedIds} onArrange={arrangeQueue} onComplete={completeQueuedTask} onReveal={revealTask} leafDrawings={leafDrawings}
         onPointerDown={(event, item) => pointerDown(event, item.node.id, item)}

@@ -1,13 +1,13 @@
 import { exportPlan, importPlan, isWorkspaceBackup, parsePlan, serializePlan } from './goalDocument';
 import { GOALS_KEY, loadGraph, projectKey, readGraph, type Graph } from './goals';
 import { encodeMetadata, escapeTitle, exportMarkdown } from './markdown';
-import { queueDate } from './queue';
+import { dateFor, queueDate } from './queue';
 import { applyWrites, loadForest, loadWorkspaces, validateWorkspaces, workspaceKey, STORAGE_KEY, WORKSPACES_KEY, type Workspaces } from './storage';
 import { CATALOG_KEY, loadCatalog, type ToolCatalog } from './toolCatalog';
 import { validToolName } from './toolAnnotation';
 import { parseForest, serializeForest, visibleNodes, type Forest } from './tree';
 
-type Options = { goals: boolean; queue: boolean };
+type Options = { goals: boolean; queue: boolean; deadlines?: boolean };
 type Space = { id: string; name: string; nodes: Forest; catalog: ToolCatalog };
 type Backup = { active: string; workspaces: Space[]; graph: Graph };
 type Format = 'md' | 'json';
@@ -15,10 +15,11 @@ type Section = Omit<Space, 'nodes'> & { roots: number; tasks: number };
 
 // Filter copies only. The live tree, queue, and map remain available after export.
 export function exportNodes(nodes: Forest, options: Options): Forest {
-  if (options.goals && options.queue) return nodes;
+  if (options.goals && options.queue && options.deadlines !== false) return nodes;
   return nodes.map(({ children, metadata, ...node }) => {
     const fields = { ...metadata };
     if (!options.queue) { delete fields.queueDate; delete fields.queueOrder; delete fields.queueTag; }
+    if (options.deadlines === false) { delete fields.deadlineDate; delete fields.deadlineOrder; }
     if (!options.goals) { delete fields.goalIds; delete fields.goalPosition; }
     return { ...node, ...(Object.keys(fields).length ? { metadata: fields } : {}), children: exportNodes(children, options) };
   });
@@ -148,9 +149,12 @@ export function previewRestore(backup: Backup, index: Workspaces) {
   const writes = Array.from(values, ([key, value]) => ({ key, value, original: localStorage.getItem(key) }));
   const summary = backup.workspaces.map(({ name, nodes }) => {
     const tasks = visibleNodes(nodes, new Set());
-    return { name, roots: nodes.length, tasks: tasks.length, queued: tasks.filter(queueDate).length };
+    return { name, roots: nodes.length, tasks: tasks.length, queued: tasks.filter(queueDate).length,
+      deadlines: tasks.filter(n => dateFor(n, 'deadlines')).length };
   });
-  return { summary, goals: backup.graph.goals.length, queued: summary.reduce((sum, s) => sum + s.queued, 0), restore() {
+  const queued = summary.reduce((sum, s) => sum + s.queued, 0);
+  const deadlines = summary.reduce((sum, s) => sum + s.deadlines, 0);
+  return { summary, goals: backup.graph.goals.length, queued, deadlines, restore() {
     if (writes.some(w => localStorage.getItem(w.key) !== w.original)) throw new Error('Workspace changed.');
     applyWrites(writes);
     return next;

@@ -60,24 +60,32 @@ Choose **Queue** to see days beside the task tree, or below it on narrow screens
 
 The outline keeps its original structure and order. Browser changes save locally. In VS Code, choose **Save document** to write the queue dates, positions and tags to Markdown.
 
+### Deadlines
+
+Choose **Deadlines** beside **Queue** and drag a task onto its due date. You can also select tasks and use **+** beside a date. Drag an entry to change its deadline or reorder it within a day. Use **×** to clear only the deadline. Select the active view again to close the sidebar.
+
+Use **Queue** to plan when to work. For example, set a deadline of Friday and schedule the task for Wednesday. Moving the work to Thursday keeps the Friday deadline. Both views share completion, inherited tags and the original task.
+
+While dragging a task from the outline or a scheduled entry in **Queue**, look for a flag on the due day. The header shows the exact date even when that day is offscreen. Hovering over a later day shows **After deadline**. You can still drop there. For a group drag, the flag follows the task whose handle you grabbed. Each task has its own deadline, independent of its ancestors.
+
 ### Give queued tasks context
 
 Drag a task’s handle in the outline onto **Queue tag**, or select the task in navigation mode and press **Q**. Enter a short name and press **Enter**. Reopen the same editor to rename the tag or choose **Remove tag**.
 
 For example, tag a project **Thesis** and its chapter **Methods**. A scheduled task named **Revise** now appears with **#Thesis #Methods** in the queue, even if neither ancestor has a date. Each task can add one tag. The queue shows distinct tags from the root through the task itself. The outline shows a tag only where you assigned it.
 
-Moving a task updates its inherited tags automatically. Removing a date keeps the tag. Turn off **Include queue** to omit tags, dates and ordering from a Markdown or JSON export.
+Moving a task updates its inherited tags automatically. Removing a date keeps the tag. Turn off **Include queue** to omit tags, scheduled dates and queue order from a Markdown or JSON export. **Include deadlines** controls due dates and their order separately.
 
 ## Import and export task trees
 
-Open **Settings → Import and export**. Choose an **Export scope**, set the two switches independently, then click **Export** beside Markdown or JSON. Both switches start on. Folded, hidden and archived tasks are included in both formats.
+Open **Settings → Import and export**. Set **Export scope** and choose whether to include goals, queue entries and deadlines. Click **Export** beside Markdown or JSON. All three switches start on. Folded, hidden and archived tasks are included in both formats.
 
-| Browser scope | File contents | Optional goals | Optional queue |
+| Browser scope | File contents | Optional goals | Optional queue and deadlines |
 | --- | --- | --- | --- |
-| **Current workspace** (default) | One complete tree | Goals linked to its projects and all their ancestors. Links to other workspaces stay private. | Dates and order for tasks in this workspace |
-| **All information** | One file with every workspace, its name, position and tool list, plus the active workspace | The shared map, including unlinked goals and custom layout | Dates and order across all workspaces |
+| **Current workspace** (default) | One complete tree | Goals linked to its projects and all their ancestors. Links to other workspaces stay private. | Each list covers this workspace only |
+| **All information** | One file with every workspace, its name, position and tool list, plus the active workspace | The shared map, including unlinked goals and custom layout | Each list spans all workspaces |
 
-In VS Code, export applies to the open document. The switches affect the exported copy only. **Save document** keeps the complete document map and queue.
+In VS Code, export applies to the open document. The switches affect the exported copy only. **Save document** keeps the complete document map, queue and deadlines.
 
 ### Import one tree
 
@@ -87,7 +95,7 @@ Markdown imports copy checklist tasks and their nesting, omitting headings, note
 
 ### Restore all workspaces
 
-In the browser, click **Import** beside Markdown or JSON and select an **All information** backup up to 16 MB. Check the workspace names, task counts, goals and queue entries in the preview. **Replace all workspaces** replaces every workspace and tool list, the goal map and the queue, regardless of import mode. A backup exported with goals or queue turned off restores that part as empty.
+In the browser, click **Import** beside Markdown or JSON and select an **All information** backup up to 16 MB. Check the workspace names, task counts, goals, queue entries and deadlines in the preview. **Replace all workspaces** replaces every workspace and tool list, the goal map, the queue and all deadlines, regardless of import mode. Any section omitted on export is empty after restore.
 
 **This restore cannot be undone.** Export a full backup of your current data first. Appearance preferences stay local.
 
@@ -97,7 +105,7 @@ Drag a task’s circle onto **Export as PDF**. A root exports its entire project
 
 For a whole workspace, open **Settings → Import and export**. Choose **Workspace** in the PDF row and click **Export**. VS Code calls this scope **Document** and opens a Save As dialog. You can also choose **Selected project** to include the root containing the active task, or **Selected subtree** to start at the active task.
 
-**Check the scope before sharing.** The PDF includes folded, hidden and archived items within that scope. It shows completion marks, tools, scheduled dates and a count of completed items. Queue and goal-map views stay out of the PDF. Use Markdown or JSON to import the tree again.
+**Check the scope before sharing.** The PDF includes folded, hidden and archived items within that scope. It shows completion marks, tools, scheduled dates and a count of completed items. The PDF omits deadlines, the queue view and the goal map. Use Markdown or JSON to import the tree again.
 
 ## Edit a project document in VS Code
 
@@ -217,5 +225,3 @@ Text fields retain native text clipboard and undo. Clipboard Markdown also works
 ## Child creation shortcuts
 
 In title editing, **Ctrl+Enter** creates the first child and **Ctrl+Alt+Enter** creates the last child. In navigation, **C** creates the first child and **Alt+C** creates the last child. The parent expands and the new child’s title receives editing focus. Each insertion is undoable. Plain Enter keeps its existing behavior, and IME confirmation does not create tasks.
-
-The deadline system is retired. Legacy `deadline` comment fields and JSON properties are ignored, including invalid date values; tool labels and other metadata remain supported. Opening a Markdown file leaves its source unchanged. Checklist exports and explicit saves omit deadline fields.

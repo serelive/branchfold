@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react';
-import { groupByDay, localDay, offsetDay, queueTags, validDay, type QueueEntry, type QueueSource, type QueueTarget } from './queue';
+import { dateFor, groupByDay, localDay, offsetDay, queueTags, validDay, type QueueEntry, type QueueKind, type QueueSource, type QueueTarget } from './queue';
 import { loadForest, type Workspaces } from './storage';
 import { useUI } from './preferences';
 import { visibleNodes, type Forest, type TaskNode } from './tree';
@@ -12,7 +12,7 @@ export type QueueView = { start: string; scroll: number };
 
 // Read inactive trees on opening, storage events and cross-workspace edits.
 // The active source always reflects live edits, including unsaved VS Code changes.
-export function useQueue(open: boolean, forest: Forest, index: Workspaces | undefined, revision: number) {
+export function useQueue(open: boolean, forest: Forest, index: Workspaces | undefined, revision: number, kind: QueueKind) {
   const [version, refresh] = useState(0);
   useEffect(() => {
     if (!open || !index) return;
@@ -34,8 +34,8 @@ export function useQueue(open: boolean, forest: Forest, index: Workspaces | unde
   return useMemo(() => {
     const active: QueueSource = { ...index?.spaces.find(s => s.id === index.active), forest };
     const sources = index?.spaces.map(s => s.id === index.active ? active : { ...s, forest: saved.get(s.id) ?? [] });
-    return { active, unavailable, sources: sources ?? [active], groups: groupByDay(open ? sources ?? [active] : []) };
-  }, [open, index, forest, saved, unavailable]);
+    return { active, kind, unavailable, sources: sources ?? [active], groups: groupByDay(open ? sources ?? [active] : [], kind) };
+  }, [open, index, forest, saved, unavailable, kind]);
 }
 
 export function queueTarget(hit: Element | null, y: number): QueueTarget | null {
@@ -53,6 +53,7 @@ type Props = ReturnType<typeof useQueue> & {
   view: RefObject<QueueView>;
   drop: QueueTarget | null;
   dragging: QueueEntry | null;
+  draggedTask?: TaskNode;
   selected: Set<string>;
   leafDrawings: boolean;
   foldedDays: Set<string>;
@@ -69,9 +70,12 @@ type Props = ReturnType<typeof useQueue> & {
 
 const span = 42;
 
-export default function TimeQueue({ active, groups, unavailable, view, drop, dragging, selected, leafDrawings, foldedDays, onToggleDay,
+export default function TimeQueue({ active, kind, draggedTask, groups, unavailable, view, drop, dragging, selected, leafDrawings, foldedDays, onToggleDay,
   onArrange, onComplete, onReveal, onPointerDown, onPointerMove, onPointerUp, onCancel, ignoreClick }: Props) {
   const { t, chinese } = useUI();
+  const deadlines = kind === 'deadlines';
+  const due = !deadlines && draggedTask ? dateFor(draggedTask, 'deadlines') : undefined;
+  const late = due && drop && drop.day > due;
   const [today, setToday] = useState(() => localDay());
   const [start, setStart] = useState(view.current.start);
   const [expanded, setExpanded] = useState(new Set<string>());
@@ -132,7 +136,7 @@ export default function TimeQueue({ active, groups, unavailable, view, drop, dra
     return <li key={key} data-queue-index={position} className={marker}>
       <div className={`queue-item ${source === active && selected.has(node.id) ? 'current' : ''} ${dragging?.node === node ? 'dragging' : ''}`}>
         <NodeControl className={nested ? 'queue-child' : 'queue-handle drag-handle'} title={label}
-          label={t(nested ? 'Subtask control {title}' : 'Move {title} in queue', { title: contextLabel })}
+          label={t(nested ? 'Subtask control {title}' : deadlines ? 'Move deadline for {title}' : 'Move {title} in queue', { title: contextLabel })}
           hint={t('{click} · Hold or press Space to complete/reopen', { click }) +
             (nested ? '' : ' · ' + t('Drag to move · Ctrl + ↑ / ↓ to reorder'))}
           expanded={open} hasChildren={!!node.children.length} setExpanded={() => toggle(path)}
@@ -161,14 +165,14 @@ export default function TimeQueue({ active, groups, unavailable, view, drop, dra
           {tags.map(tag => <span key={tag} className={`queue-tag tool-color-${toolColor(tag)}`}>#{tag}</span>)}
           <span className={done ? 'queue-done' : ''}>{label}</span>
         </button>
-        {!nested && <button className="queue-remove" title={t('Remove from queue')}
-          aria-label={t('Remove {title} from queue', { title: contextLabel })} onClick={() => onArrange(undefined, item)}>×</button>}
+        {!nested && <button className="queue-remove" title={t(deadlines ? 'Remove deadline' : 'Remove from queue')}
+          aria-label={t(deadlines ? 'Remove deadline for {title}' : 'Remove {title} from queue', { title: contextLabel })} onClick={() => onArrange(undefined, item)}>×</button>}
       </div>
       {open && <ul>{node.children.map(child => entry({ node: child, source, tags: queueTags(child, tags) }, day, undefined, path))}</ul>}
     </li>;
   }
 
-  return <aside className={`time-queue ${leafDrawings ? "leaf-drawings" : ""}`} aria-label={t('Time queue')}>
+  return <aside className={`time-queue ${leafDrawings ? "leaf-drawings" : ""}`} aria-label={t(deadlines ? 'Deadlines' : 'Time queue')}>
     <div className="queue-head">
       <button onClick={() => jump(today)}>{t('Today')}</button>
       <input type="date" aria-label={t('Jump to date')} min="0001-01-01" max="9999-12-31" value={start}
@@ -176,7 +180,12 @@ export default function TimeQueue({ active, groups, unavailable, view, drop, dra
       <button aria-label={t('Previous week')} title={t('Previous week')} onClick={() => jump(offsetDay(start, -7))}>‹</button>
       <button aria-label={t('Next week')} title={t('Next week')} onClick={() => jump(offsetDay(start, 7))}>›</button>
     </div>
-    <p className="queue-hint">{t('Drag handles to a date or between tasks. + adds the selection.')}</p>
+    <div className="queue-hint">
+      <p aria-hidden={!!due}>{t(deadlines ? 'Drag to set a deadline. + sets it for the selection.' : 'Drag handles to a date or between tasks. + adds the selection.')}</p>
+      <div className="due-hint" role="status">
+        {due && <><EditorIcon name="flag" />{t('Due {day}', { day: due })}{late && <strong>{t('After deadline')}</strong>}</>}
+      </div>
+    </div>
     {unavailable.length > 0 && <p role="alert">{t('Could not read {names}', { names: unavailable.join(', ') })}</p>}
     <div className="queue-days" ref={list}>
       {ordered.map((day, i) => {
@@ -184,7 +193,8 @@ export default function TimeQueue({ active, groups, unavailable, view, drop, dra
         const folded = foldedDays.has(day);
         const label = format.format(new Date(day));
         const gap = i > 0 && offsetDay(ordered[i - 1], 1) !== day;
-        return <section className={`queue-day ${drop?.day === day ? 'queue-target' : ''}`} key={day} data-queue-day={day}>
+        const marked = day === due;
+        return <section className={`queue-day${drop?.day === day ? ' queue-target' : ''}${marked ? ' due-day' : ''}`} key={day} data-queue-day={day}>
           {(gap || (i > 0 && day.slice(0, 4) !== ordered[i - 1].slice(0, 4))) &&
             <div className="queue-year">{gap && '··· '}{day.slice(0, 4)}</div>}
           <div className="queue-date">
@@ -195,7 +205,9 @@ export default function TimeQueue({ active, groups, unavailable, view, drop, dra
               {day === today && <span>{t('Today')}</span>}
               {folded && entries && <span>{entries.length}</span>}
             </button>
-            <button disabled={!selected.size} title={t('Schedule selected tasks')} aria-label={t('Schedule selection on {day}', { day })}
+            {marked && <span className="due-marker"><EditorIcon name="flag" />{t('Due')}</span>}
+            <button disabled={!selected.size} title={t(deadlines ? 'Set deadline for selection' : 'Schedule selected tasks')}
+              aria-label={t(deadlines ? 'Set deadline for {day}' : 'Schedule selection on {day}', { day })}
               onClick={() => onArrange({ day })}>+</button>
           </div>
           {entries && !folded && <ul>{entries.map((item, i) => entry(item, day, i))}</ul>}

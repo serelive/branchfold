@@ -20,8 +20,18 @@ export function offsetDay(day: string, count: number) {
   return date.toISOString().slice(0, 10);
 }
 
+const queueFields = {
+  schedule: { date: 'queueDate', order: 'queueOrder' },
+  deadlines: { date: 'deadlineDate', order: 'deadlineOrder' },
+} as const;
+export type QueueKind = keyof typeof queueFields;
+
 export function queueDate(node: TaskNode) {
-  const day = node.metadata?.queueDate;
+  return dateFor(node, 'schedule');
+}
+
+export function dateFor(node: TaskNode, kind: QueueKind) {
+  const day = node.metadata?.[queueFields[kind].date];
   return validDay(day) ? day : undefined;
 }
 
@@ -52,12 +62,12 @@ export function queueTags(node: TaskNode, inherited: readonly string[] = []) {
 export type QueueSource = { id?: string; name?: string; forest: Forest };
 export type QueueEntry = { source: QueueSource; node: TaskNode; tags?: readonly string[] };
 
-export function groupByDay(sources: QueueSource[]) {
+export function groupByDay(sources: QueueSource[], kind: QueueKind = 'schedule') {
   const groups = new Map<string, QueueEntry[]>();
   for (const source of sources) {
     const visit = (node: TaskNode, inherited?: readonly string[]) => {
       const tags = queueTags(node, inherited);
-      const day = queueDate(node);
+      const day = dateFor(node, kind);
       if (day) {
         if (!groups.has(day)) groups.set(day, []);
         groups.get(day)!.push({ source, node, tags });
@@ -66,31 +76,32 @@ export function groupByDay(sources: QueueSource[]) {
     };
     for (const root of source.forest) visit(root);
   }
-  for (const entries of groups.values()) entries.sort((a, b) => order(a) - order(b));
+  for (const entries of groups.values()) entries.sort((a, b) => order(a, kind) - order(b, kind));
   return groups;
 }
 
 export type QueueTarget = { day: string; slot?: number };
 export type QueueChanges = Map<QueueSource, Forest>;
 
-function order(entry: QueueEntry) {
-  const rank = entry.node.metadata?.queueOrder;
+function order(entry: QueueEntry, kind: QueueKind) {
+  const rank = entry.node.metadata?.[queueFields[kind].order];
   return typeof rank === 'number' && Number.isFinite(rank) ? rank : 0;
 }
 
 // A slot is the gap before a row, measured before removing the dragged items.
 // Usually only those items need a new position. Imported or copied tasks can
 // share ranks, so space out the day again if there is no representable gap.
-export function placeInQueue(entries: QueueEntry[], siblings: QueueEntry[], target?: QueueTarget): QueueChanges {
+export function placeInQueue(entries: QueueEntry[], siblings: QueueEntry[], target?: QueueTarget, kind: QueueKind = 'schedule'): QueueChanges {
+  const keys = queueFields[kind];
   const changes: QueueChanges = new Map();
   function set({ source, node }: QueueEntry, rank?: number) {
     const fields = { ...node.metadata };
     if (target) {
-      fields.queueDate = target.day;
-      fields.queueOrder = rank;
+      fields[keys.date] = target.day;
+      fields[keys.order] = rank;
     } else {
-      delete fields.queueDate;
-      delete fields.queueOrder;
+      delete fields[keys.date];
+      delete fields[keys.order];
     }
     changes.set(source, updateNode(changes.get(source) ?? source.forest, node.id, current => {
       const { metadata, ...rest } = current;
@@ -98,7 +109,7 @@ export function placeInQueue(entries: QueueEntry[], siblings: QueueEntry[], targ
     }));
   }
   if (!target) {
-    for (const entry of entries) if (queueDate(entry.node)) set(entry);
+    for (const entry of entries) if (dateFor(entry.node, kind)) set(entry);
     return changes;
   }
   if (!validDay(target.day) || !entries.length) return changes;
@@ -109,12 +120,12 @@ export function placeInQueue(entries: QueueEntry[], siblings: QueueEntry[], targ
   const after = siblings.slice(slot).filter(keep);
   const result = [...before, ...entries, ...after];
   if (result.length === siblings.length && result.every((entry, i) => entry.node === siblings[i].node)) return changes;
-  const left = before.length ? order(before.at(-1)!) : after.length ? order(after[0]) - entries.length - 1 : 0;
-  const step = after.length ? (order(after[0]) - left) / (entries.length + 1) : 1;
+  const left = before.length ? order(before.at(-1)!, kind) : after.length ? order(after[0], kind) - entries.length - 1 : 0;
+  const step = after.length ? (order(after[0], kind) - left) / (entries.length + 1) : 1;
   const ranks = entries.map((_, i) => left + step * (i + 1));
   if (ranks.some((rank, i) => !Number.isFinite(rank) || rank <= (ranks[i - 1] ?? left)) ||
-      (after.length && ranks.at(-1)! >= order(after[0]))) {
-    result.forEach((entry, i) => { if (order(entry) !== i + 1 || queueDate(entry.node) !== target.day) set(entry, i + 1); });
+      (after.length && ranks.at(-1)! >= order(after[0], kind))) {
+    result.forEach((entry, i) => { if (order(entry, kind) !== i + 1 || dateFor(entry.node, kind) !== target.day) set(entry, i + 1); });
   } else entries.forEach((entry, i) => set(entry, ranks[i]));
   return changes;
 }

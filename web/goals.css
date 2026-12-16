@@ -72,8 +72,8 @@ main.with-goals { max-width: 1370px; }
 .goal-form { display: flex; flex-wrap: wrap; gap: 6px; padding-block: 4px; }
 .goal-form input { width: 100%; border-radius: 8px; padding: 10px; background: var(--surface); color: var(--text); font: inherit; border: 1px solid var(--guide); }
 @media (max-width: 570px) {
-  .outline-editor .goals-trigger, .outline-editor .queue-trigger { margin-left: 3px; padding-inline: 6px; }
-  .goals-trigger span, .queue-trigger span { display: none; }
+  .outline-editor .goals-trigger { margin-left: 3px; padding-inline: 6px; }
+  .goals-trigger span { display: none; }
 }
 @media (max-width: 360px) {
   .outline-editor .toolbar { gap: 0; }

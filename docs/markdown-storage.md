@@ -2,17 +2,17 @@
 
 Branchfold writes each task once, as a checklist item. The checkbox records completion, indentation records parentage, and line order sets sibling order. A trailing HTML comment holds optional task data. A separate comment defines long-term goals.
 
-For a portable browser backup, select **All information** and keep both goals and queue enabled. [Import and export instructions](user-guide.md#import-and-export-task-trees) cover Markdown and JSON.
+For a portable browser backup, select **All information** and keep goals, queue and deadlines enabled. [Import and export instructions](user-guide.md#import-and-export-task-trees) cover Markdown and JSON.
 
 ## What travels with the file
 
-| Action | Tasks, tool labels, queue and visibility marks | Goal map |
+| Action | Tasks, tool labels, dates and visibility marks | Goal map |
 | --- | --- | --- |
-| Browser **Current workspace** export | Active tree, optional queue | Optional ancestor goals and links within this tree |
-| Browser **All information** export | All trees and tool lists, optional queue | Optional shared map and layout |
-| Browser restore of **All information** | Replaces all workspaces and queue entries | Replaces the shared map |
+| Browser **Current workspace** export | Active tree, optional queue and deadlines | Optional ancestor goals and links within this tree |
+| Browser **All information** export | All trees and tool lists, optional queue and deadlines | Optional shared map and layout |
+| Browser restore of **All information** | Replaces all workspaces, queue entries and deadlines | Replaces the shared map |
 | VS Code **Save document** | Entire document tree | Includes document goals, connections and layout |
-| VS Code export | Document tree, optional queue | Optional document map |
+| VS Code export | Document tree, optional queue and deadlines | Optional document map |
 | Single-tree **Import** in either editor | Appends or replaces tasks | Leaves the current map in place |
 | VS Code **Branchfold: Open Markdown Task Document** | Loads the file’s tree | Rebuilds the map from the file |
 
@@ -23,13 +23,13 @@ Opening a file leaves its contents untouched. **Save document** replaces it with
 ```markdown
 - [ ] Submit proposal <!--branchfold:{"goalIds":["g2"],"queueTag":"Proposal","tools":["VSCode","Obsidian"]}-->
   - [x] Collect references <!--branchfold:{"hidden":true}-->
-  - [ ] Draft abstract <!--branchfold:{"queueDate":"2026-12-18","queueOrder":2}-->
+  - [ ] Draft abstract <!--branchfold:{"queueDate":"2026-12-18","queueOrder":2,"deadlineDate":"2026-12-21","deadlineOrder":1}-->
 - [x] Run pilot <!--branchfold:{"archived":true,"goalIds":["g2"],"tool":"VSCode"}-->
 
 <!--branchfold-goals:[{"id":"g1","title":"Improve research skills","level":1,"parents":[]},{"id":"g2","title":"Gain field experience","level":2,"parents":["g1"]}]-->
 ```
 
-Both projects support **Gain field experience**, which in turn supports **Improve research skills**. **Run pilot** retains its link while archived. Restoring it brings the project back into the map. **Draft abstract** appears in the queue on December 18 with the inherited **#Proposal** tag, even though its parent has no date.
+Both projects support **Gain field experience**, which in turn supports **Improve research skills**. **Run pilot** retains its link while archived. Restoring it brings the project back into the map. **Draft abstract** appears in the queue on December 18 with the inherited **#Proposal** tag, and is due on December 21.
 
 ## How to read a task line
 
@@ -41,6 +41,8 @@ An ordinary task needs only `- [ ] Title` or `- [x] Title`. Branchfold writes tw
 | `queueTag` | A label shown in the queue on this task and its descendants. Only the task that defines it stores the label. |
 | `queueDate` | Local calendar date in `YYYY-MM-DD` form. Each dated task has its own queue entry. |
 | `queueOrder` | Numeric rank within the date, smallest first. Fractional values allow inserting between entries. |
+| `deadlineDate` | Local due date in `YYYY-MM-DD` form. A task can have a deadline without a scheduled day. |
+| `deadlineOrder` | Numeric rank among tasks due on that date, independent of queue order. |
 | `archived: true` | Manually archived, completed root project. Excluded from Goals even when the outline shows all projects. |
 | `hidden: true` | Manually hidden, completed subtask. Its descendants stay attached. |
 | `goalIds` | Array of goal IDs supported by this root project. A project can support multiple goals. |
@@ -73,7 +75,7 @@ Version 2 JSON stores an ordered `workspaces` array with a `nodes` tree and `cat
 ## Editing and backup checks
 
 - Keep the goal definitions and project annotations together. Duplicate goal blocks, unknown goal references in a map or invalid layer relationships can prevent the document from loading.
-- Malformed or repeated task comments can become literal title text. Branchfold preserves other keys in a valid task annotation, except the retired `deadline` field. Use `queueDate` for scheduling.
+- Malformed or repeated task comments can become literal title text. Branchfold preserves other keys in a valid task annotation, except the retired `deadline` field. Use `queueDate` for scheduling and `deadlineDate` for deadlines.
 - HTML comments are visible in the raw file and Git history. Anyone with the file can read archived tasks and goal titles.
 - Display preferences, folds, selection and undo history stay outside backups. The browser stores the shared map under `branchfold.goals.v1`.
 
