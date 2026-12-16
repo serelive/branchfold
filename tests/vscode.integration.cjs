@@ -73,6 +73,17 @@ exports.run = async function () {
           await waitFor(() => document.querySelector('.queue-page .time-queue') && !document.querySelector('.workspace').getClientRects().length);
           document.querySelector('.queue-resize').click();
           await waitFor(() => document.querySelector('.with-queue .workspace'));
+          document.querySelector('.gantt-trigger').click();
+          await waitFor(() => document.querySelector('.gantt-title')?.textContent === 'Child');
+          const duePosition = document.querySelector('.gantt-deadline').style.left;
+          document.querySelector('.gantt-grip.end').focus();
+          press('ArrowRight');
+          await waitFor(() => document.querySelector('.gantt-grip.end.set'));
+          if (document.querySelector('.gantt-deadline').style.left !== duePosition) throw new Error('End edit moved deadline');
+          document.querySelector('button[title="Undo"]').click();
+          await waitFor(() => !document.querySelector('.gantt-grip.end.set'));
+          document.querySelector('.goals-trigger').click();
+          await waitFor(() => document.querySelector('.with-queue .workspace'));
           document.querySelector('.queue-trigger').click();
           await waitFor(() => document.querySelector('.queue-day:first-child .queue-link')?.textContent === 'Child');
           document.querySelector('.queue-options input').click();
@@ -252,7 +263,7 @@ exports.run = async function () {
     passed.push('editing Enter inserts directly below the expanded parent and modified Enter leaves the outline unchanged');
     passed.push('document project archive and subtask hiding support undo');
     passed.push('goal map links only the document root and supports undo');
-    passed.push('document deadlines and schedules are independent, with inherited tags, completion and undo');
+    passed.push('document deadlines, schedules and Gantt ends are independent, with inherited tags, completion and undo');
     passed.push('real webview renders tasks and preserves Branchfold colors through light/dark/light switching');
     passed.push('tool badges survive theme switches and narrow layout; tool editor focuses and cancels');
     passed.push('real VS Code webview loads built assets and completes host handshake');

@@ -1,6 +1,6 @@
 # Branchfold development tree
 
-Current focus: review planning with separate scheduled dates and deadlines. Next, check the deadline indicator and queue drag targets on a touch device.
+Current focus: review the Gantt prototype with real projects. Check long date ranges, deadline flags and drag handles on a touch device.
 
 Issues and PRs hold individual discussions. This tree tracks milestones, not Git branches or automatic authorization. See [product direction](docs/product-decisions.md) and [completed branch-1 history](docs/archive/BRANCHES_b1_v3.md).
 
@@ -141,3 +141,9 @@ Issues and PRs hold individual discussions. This tree tracks milestones, not Git
   - [x] Add an optional deadline display in Queue and remember the choice locally. Verify same-day entries, independent scheduling, Firefox layouts and VS Code.
   - [x] Flag tasks with their own or an ancestor’s deadline and verify both dates through focus, moves and undo.
   - [x] Match the leaf stroke, offer three deadline flag modes and expand either queue to a full page. Verify 193 tests, both builds, Firefox and VS Code.
+  - [x] Merge b10 into local main at `766bd82`.
+
+- [x] b11: [Gantt chart prototype](docs/user-guide.md#gantt-chart)
+  - [x] Group tasks with explicit deadlines by workspace and project. Mark each deadline at the right edge of the due day.
+  - [x] Drag either end or enter dates to change the Queue start and optional planned end independently of the deadline.
+  - [x] Verify 196 tests, both builds, Firefox drag, date entry, undo and reload, and VS Code integration.

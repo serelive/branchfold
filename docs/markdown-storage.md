@@ -23,13 +23,13 @@ Opening a file leaves its contents untouched. **Save document** replaces it with
 ```markdown
 - [ ] Submit proposal <!--branchfold:{"goalIds":["g2"],"queueTag":"Proposal","tools":["VSCode","Obsidian"]}-->
   - [x] Collect references <!--branchfold:{"hidden":true}-->
-  - [ ] Draft abstract <!--branchfold:{"queueDate":"2026-12-18","queueOrder":2,"deadlineDate":"2026-12-21","deadlineOrder":1}-->
+  - [ ] Draft abstract <!--branchfold:{"queueDate":"2026-12-18","queueOrder":2,"plannedEndDate":"2026-12-20","deadlineDate":"2026-12-21","deadlineOrder":1}-->
 - [x] Run pilot <!--branchfold:{"archived":true,"goalIds":["g2"],"tool":"VSCode"}-->
 
 <!--branchfold-goals:[{"id":"g1","title":"Improve research skills","level":1,"parents":[]},{"id":"g2","title":"Gain field experience","level":2,"parents":["g1"]}]-->
 ```
 
-Both projects support **Gain field experience**, which in turn supports **Improve research skills**. **Run pilot** retains its link while archived. Restoring it brings the project back into the map. **Draft abstract** appears in the queue on December 18 with the inherited **#Proposal** tag, and is due on December 21.
+Both projects support **Gain field experience**, which in turn supports **Improve research skills**. **Run pilot** retains its link while archived. Restoring it brings the project back into the map. **Draft abstract** appears in the queue on December 18 with the inherited **#Proposal** tag. Its planned end is December 20 and its deadline is December 21.
 
 ## How to read a task line
 
@@ -41,6 +41,7 @@ An ordinary task needs only `- [ ] Title` or `- [x] Title`. Branchfold writes tw
 | `queueTag` | A label shown in the queue on this task and its descendants. Only the task that defines it stores the label. |
 | `queueDate` | Local calendar date in `YYYY-MM-DD` form. Each dated task has its own queue entry. |
 | `queueOrder` | Numeric rank within the date, smallest first. Fractional values allow inserting between entries. |
+| `plannedEndDate` | Optional inclusive Gantt end in `YYYY-MM-DD` form. The start is `queueDate`. Both are included with Queue exports. |
 | `deadlineDate` | Local due date in `YYYY-MM-DD` form. A task can have a deadline without a scheduled day. |
 | `deadlineOrder` | Numeric rank among tasks due on that date, independent of queue order. |
 | `archived: true` | Manually archived root project. A project without subtasks can stay unchecked. Excluded from Goals even when the outline shows all projects. |

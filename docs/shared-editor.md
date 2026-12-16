@@ -8,7 +8,7 @@ Single-tree import copies checklist tasks, their first-paragraph labels, complet
 
 Markdown export writes standard checklist lines with two-space nesting. Titles are escaped to preserve literal punctuation, whitespace, and Unicode. Tools, queue dates, deadlines, visibility marks and goal links share one trailing annotation. JSON backups retain the complete working tree, including tool labels. Neither format requires metadata on ordinary tasks.
 
-The [backup adapter](../web/backup.ts) supports two browser scopes. Current workspace exports a single Markdown tree or version-1 JSON. It follows project links through every parent goal, keeps the resulting subgraph and converts project references to local root IDs. All information exports one version-2 backup with ordered workspaces and one shared map. Turning off the queue removes dates, order and queue tags from the exported tasks at every depth. The independent deadline switch filters out `deadlineDate` and `deadlineOrder`. Turning off goals omits links, definitions and map positions. The same switches filter VS Code document exports independently of Save.
+The [backup adapter](../web/backup.ts) supports two browser scopes. Current workspace exports a single Markdown tree or version-1 JSON. It follows project links through every parent goal, keeps the resulting subgraph and converts project references to local root IDs. All information exports one version-2 backup with ordered workspaces and one shared map. Turning off the queue removes scheduled dates, planned ends, order and queue tags from the exported tasks at every depth. The independent deadline switch filters out `deadlineDate` and `deadlineOrder`. Turning off goals omits links, definitions and map positions. The same switches filter VS Code document exports independently of Save.
 
 Single-tree imports apply to the active tree and leave its map in place. Browser backups have a separate replacement preview. The reader checks workspace names, IDs, trees, catalogs and map references before offering restore. Confirmation checks for storage changes since preview, writes the workspace index last and clears cached sessions on success. A failed write rolls back prior writes that still match this operation. See [the file formats](markdown-storage.md#browser-workspace-backups).
 
@@ -89,6 +89,12 @@ Expanding either sidebar keeps the same list mounted, preserving scroll, folded 
 Queue handles use the same [completion gestures](../web/NodeControl.tsx) as the outline. Space toggles completion on a focused handle. A long press previews the change wherever the task appears in the queue, including separately scheduled descendants. Release applies the change to the source tree and preserves the queue date and position. Dragging cancels the preview. Clicking the title still reveals the source.
 
 The queue reflects edits, completion, moves and deletion from the source tree. A browser edit involving other workspaces checks the saved trees first and records a shared undo step in the active and affected workspaces. The same history safeguards apply as for workspace moves.
+
+## Gantt chart
+
+The [chart](../web/GanttChart.tsx) groups tasks with a valid explicit deadline by workspace and root, in outline order. Each row reads its start from Queue and its optional end from `plannedEndDate`. An unset handle sits on the other endpoint, or on the deadline if both dates are missing. Only a pair of ordered dates produces a solid bar. If a Queue edit moves the start past an existing end, the chart flags the conflict and preserves both dates.
+
+[Date edits](../web/gantt.ts) use the same workspace history as Queue. A drag previews locally and commits once on release. Start changes use Queue placement and ranking. End changes update only the selected task’s metadata. The time axis groups days into wider intervals for long ranges while positioning markers by calendar day.
 
 ## Suggested tools
 

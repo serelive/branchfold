@@ -16,6 +16,7 @@ Branchfold is an experimental, local-first task tree editor. Break a rough objec
 - [Archive projects and hide finished subtasks](docs/user-guide.md#archive-projects-and-hide-subtasks) with separate visibility controls.
 - A [goal map](docs/user-guide.md#long-term-goals) that connects long-term goals to deliverable projects. Select a card to trace its paths in both directions, or use **Auto-layout** to reduce crossings.
 - A [time queue](docs/user-guide.md#time-queue) for planning work and a separate [Deadlines view](docs/user-guide.md#deadlines) for due dates. Dragging a task in Queue highlights its deadline. [Inherited tags](docs/user-guide.md#give-queued-tasks-context) identify each task’s branch across browser workspaces or within a VS Code document.
+- A [Gantt chart](docs/user-guide.md#gantt-chart) for tasks with deadlines. Drag the start to reschedule in Queue or the end to adjust the plan while keeping the due date fixed.
 - Explicit file saving and conflict recovery in VS Code.
 
 Markdown imports extract checklist tasks. **Markdown export and extension Save omit headings, separate notes and other unstructured content.** Opening a file leaves it unchanged. See [saving and recovery](docs/user-guide.md#saving-and-recovery) before editing a mixed-content document.

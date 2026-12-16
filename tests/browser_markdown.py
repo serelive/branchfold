@@ -1,8 +1,8 @@
 """Real Firefox regression suite; start Vite on :5174 and geckodriver on :4444.
 Uses Python's standard library, an isolated profile, and disposable localStorage.
-Run: python3 tests/browser_regression.py
+Run: python3 tests/browser_markdown.py
 """
-import argparse, atexit, base64, json, pathlib, tempfile, time, urllib.request
+import argparse, atexit, base64, datetime, json, pathlib, tempfile, time, urllib.request
 
 parser=argparse.ArgumentParser()
 parser.add_argument('--app-url',default='http://127.0.0.1:5174/')
@@ -668,3 +668,55 @@ for trigger in ['.queue-trigger','.deadline-trigger']:
  click('.queue-resize')
  assert js('return !!document.querySelector(".workspace").getClientRects().length')
 print('PASS: flag stroke, deadline display settings and both full-page queues')
+
+# Gantt uses explicit deadlines and edits Queue and planned end independently.
+def iso(n):
+ return (datetime.date.today()+datetime.timedelta(days=n)).isoformat()
+def plan(name,due,start=None,end=None):
+ fields={'deadlineDate':iso(due),'deadlineOrder':2}
+ if start is not None: fields['queueDate']=iso(start)
+ if end is not None: fields['plannedEndDate']=iso(end)
+ return dict(task(name),metadata=fields)
+js('localStorage.clear()')
+req('/window/rect', {'width':1260, 'height':850})
+load([task('Workshop',plan('Draft abstract',6,0,4),plan('Review slides',8,3),plan('Send invitations',5)),
+      task('Thesis',plan('Revise introduction',7,1,8),dict(task('Read'),metadata={'queueDate':iso(0)}))])
+js('localStorage.setItem("branchfold.workspaces.v1",JSON.stringify({active:"main",spaces:[{id:"main",name:"Research"},{id:"other",name:"Courses"}]}))')
+js('localStorage.setItem("branchfold.tree.v1:other",JSON.stringify({version:1,nodes:arguments[0]}))',[task('Statistics',plan('Problem set',9,2,7))])
+req('/refresh',{})
+wait('document.querySelector(".gantt-trigger")')
+click('.gantt-trigger')
+wait('document.querySelectorAll(".gantt-deadline").length===5')
+assert js('return document.querySelectorAll(".gantt-project").length===3')
+assert js('return Math.abs(document.querySelector(".gantt-deadline").getBoundingClientRect().right-document.querySelector(".gantt-ticks time:nth-child(9)").getBoundingClientRect().right)<1')
+(ARTIFACTS/'gantt.png').write_bytes(base64.b64decode(req('/screenshot')))
+def resize_bar(selector,n):
+ dx=round(js('return document.querySelector(".gantt-ticks time").getBoundingClientRect().width')*n)
+ pointer_actions([{'type':'pointerMove','origin':js('return document.querySelector(arguments[0])',selector),'duration':0,'x':0,'y':0},
+  {'type':'pointerDown','button':0},{'type':'pointerMove','origin':'pointer','duration':150,'x':dx,'y':0},{'type':'pointerUp','button':0}])
+def first_plan():
+ return stored()[0]['children'][0]['metadata']
+resize_bar('.gantt-grip.start',1)
+assert first_plan()['queueDate']==iso(1),first_plan()
+resize_bar('.gantt-grip.end',-1)
+assert first_plan()['plannedEndDate']==iso(3) and first_plan()['deadlineDate']==iso(6),first_plan()
+button('Undo')
+assert first_plan()['plannedEndDate']==iso(4) and first_plan()['queueDate']==iso(1)
+click('.gantt-grip.end')
+wait('document.querySelector(".gantt-dates input")')
+js('const input=document.querySelector(".gantt-dates input"); input.value=arguments[0]; input.blur()',iso(5))
+wait('!document.querySelector(".gantt-dates input")')
+assert first_plan()['plannedEndDate']==iso(5) and first_plan()['deadlineDate']==iso(6)
+resize_bar('.gantt-project:last-child .gantt-grip.end',1)
+assert js('return JSON.parse(localStorage.getItem("branchfold.tree.v1:other")).nodes[0].children[0].metadata.plannedEndDate')==iso(8)
+req('/refresh',{})
+wait('document.querySelector(".gantt-trigger")')
+click('.gantt-trigger')
+assert first_plan()['queueDate']==iso(1)
+for width in [320,375,580,650,760,820,1200]:
+ req('/window/rect', {'width':width,'height':800})
+ assert js('return document.documentElement.scrollWidth<=innerWidth'),width
+click('.goals-trigger')
+click('.queue-trigger')
+assert 'Draft abstract' in queued(second)
+print('PASS: Gantt grouping, right-edge deadlines, both drag handles, cross-workspace update, undo, reload and Queue rescheduling')

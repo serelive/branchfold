@@ -82,7 +82,17 @@ Drag a task’s handle in the outline onto **Queue tag**, or select the task in 
 
 For example, tag a project **Thesis** and its chapter **Methods**. A scheduled task named **Revise** now appears with **#Thesis #Methods** in the queue, even if neither ancestor has a date. Each task can add one tag. The queue shows distinct tags from the root through the task itself. The outline shows a tag only where you assigned it.
 
-Moving a task updates its inherited tags automatically. Removing a date keeps the tag. Turn off **Include queue** to omit tags, scheduled dates and queue order from a Markdown or JSON export. **Include deadlines** controls due dates and their order separately.
+Moving a task updates its inherited tags automatically. Removing a date keeps the tag. Turn off **Include queue** to omit tags, scheduled dates, planned ends and queue order from a Markdown or JSON export. **Include deadlines** controls due dates and their order separately.
+
+## Gantt chart
+
+Choose **Gantt** beside Queue to see tasks with their own deadline, grouped by project. The browser includes all workspaces. VS Code shows the current document. Set or change the due date in **Deadlines**. A flag inherited from an ancestor alone leaves a task out of the chart.
+
+- Drag the **left handle** to set the start. This schedules the task in Queue or moves it to the new day.
+- Drag the **right handle** to set an optional planned end. A solid bar spans both dates, including the last day. A hollow handle marks a missing date.
+- The **vertical line** marks the right edge of the due day. It stays on that date when you edit the plan and turns red if work runs past it.
+
+Click a handle or a date below the title to enter a precise date. Press Enter or leave the field to apply it. With a handle focused, use ← or → to move one day, or Delete to clear that date. Clearing the start removes the Queue entry. Choose the task title to open its source in the tree.
 
 ## Import and export task trees
 

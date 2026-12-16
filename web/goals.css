@@ -12,7 +12,7 @@
   color: var(--accent);
   border-color: var(--path);
 }
-main.with-goals { max-width: 1370px; }
+main.with-map { max-width: 1370px; }
 .goal-head { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
 .goal-head h2 { margin-right: 8px; font-size: 18px; }
 .goal-map .add-level { margin-left: auto; color: var(--accent); }

@@ -19,6 +19,7 @@ import { PreferencesProvider, useUI, type DeadlineDisplay } from './preferences'
 import EditorIcon from './EditorIcon';
 import ShortcutGuide from './ShortcutGuide';
 import SettingsPanel from './SettingsPanel';
+import GanttChart from './GanttChart';
 import GoalMap from './GoalMap';
 import { browserExport, exportNodes, previewRestore, readBackupFile } from './backup';
 import type { Graph } from './goals';
@@ -178,8 +179,9 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
   const foldedDays = folds[kind];
   const [revision, refreshQueue] = useState(0);
   const [fullPage, setFullPage] = useState(false);
-  const [goalsOpen, setGoalsOpen] = useState(false);
-  const queue = useQueue(!!panel || goalsOpen, forest, space?.index, revision, kind);
+  const [page, setPage] = useState<'goals' | 'gantt' | null>(null);
+  const goalsOpen = page === 'goals';
+  const queue = useQueue(!!panel || !!page, forest, space?.index, revision, kind);
   const [dropSpace, setDropSpace] = useState<string | null>(null);
   const [transfer, setTransfer] = useState<{ destination?: string; error?: string } | null>(null);
   const [drop, setDrop] = useState<Drop | null>(null);
@@ -564,7 +566,7 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
   }
   // Firefox can dispatch clipboard events on the body or the last selection container.
   useEffect(() => {
-    if (goalsOpen || fullPage) return;
+    if (page || fullPage) return;
     const copy = (event: ClipboardEvent) => clipboard(event, 'copy');
     const cut = (event: ClipboardEvent) => clipboard(event, 'cut');
     const paste = (event: ClipboardEvent) => clipboard(event, 'paste');
@@ -630,6 +632,13 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
   }
   function keyboard(event: KeyboardEvent) {
     if (host && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') { event.preventDefault(); if (!composing.current) host.onSave(); return; }
+    if (page === 'gantt') {
+      if (event.key === 'Escape') { event.preventDefault(); closePage(); }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z' && !(event.target instanceof HTMLInputElement)) {
+        event.preventDefault(); restore(event.shiftKey ? 'redo' : 'undo');
+      }
+      return;
+    }
     if (goalsOpen) return;
     if (pointer.current?.active) {
       if (event.key === 'Escape') { event.preventDefault(); endDrag(); }
@@ -927,8 +936,18 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
   const movePrompt = selectedIds.size > 1
     ? t('Move {count} selected tasks to {name}', { count: selectedIds.size, name: dropName })
     : t('Move to {name}', { name: dropName });
-  const showTree = !goalsOpen && !fullPage;
-  return <main className={`outline-editor${goalsOpen ? ' with-goals' : fullPage ? ' queue-page' : panel ? ' with-queue' : ''}`} onKeyDown={keyboard}>
+  function closePage() {
+    setPage(null); setFullPage(false);
+    setFocusRequest({ id: selectedId ?? '', edit: false });
+  }
+  function openPage(name: 'goals' | 'gantt') {
+    setPage(name); setAnnotation(null); setEditingId(null);
+  }
+  function revealFromPage(id: string, workspace?: string) {
+    setPage(null); revealTask(id, workspace);
+  }
+  const showTree = !page && !fullPage;
+  return <main className={`outline-editor${page ? ' with-map' : fullPage ? ' queue-page' : panel ? ' with-queue' : ''}`} onKeyDown={keyboard}>
     <header>
       <h1 className="brand"><EditorIcon name="branch" />{t("Branchfold")}</h1>
       {!initial.error && <div className="toolbar">
@@ -941,14 +960,14 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
         </button>
         </>}
         <button className="goals-trigger" aria-label={t(showTree ? 'Goals' : 'Task tree')} title={t(showTree ? 'Long-term goals' : 'Task tree')}
-          onClick={() => {
-            setGoalsOpen(showTree); setFullPage(false); setAnnotation(null); setEditingId(null);
-            if (!showTree) setFocusRequest({ id: selectedId ?? '', edit: false });
-          }}>
+          onClick={() => showTree ? openPage('goals') : closePage()}>
           {showTree ? <><EditorIcon name="goals" /><span>{t('Goals')}</span></> : '← ' + t('Task tree')}
         </button>
         {showTree && <>
         <div className="queue-switch">
+          <button className="gantt-trigger" aria-label={t('Gantt')} title={t('Gantt chart')} onClick={() => openPage('gantt')}>
+            <EditorIcon name="gantt" /><span>{t('Gantt')}</span>
+          </button>
           <button className="queue-trigger" aria-label={t('Queue')} title={t('Time queue')} aria-pressed={panel === 'schedule'}
             onClick={() => setPanel(panel === 'schedule' ? null : 'schedule')}><EditorIcon name="queue" /><span>{t('Queue')}</span></button>
           <button className="deadline-trigger" aria-label={t('Deadlines')} title={t('Deadlines')} aria-pressed={panel === 'deadlines'}
@@ -1031,15 +1050,18 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
       onClose={closeAnnotation}
       onSave={tools => assignTools(annotation.id, tools)} />)}
     {host?.toolbar}
-    {goalsOpen ? <GoalMap sources={queue.sources} unavailable={queue.unavailable}
+    {page === 'gantt' ? <>
+      {transfer?.error && <p className="warning" role="alert">{t(transfer.error)}</p>}
+      {saveError && <p className="warning" role="alert">{t("Changes are only in memory: browser storage could not save them. Export JSON before leaving.")}</p>}
+      <GanttChart today={today} sources={queue.sources} unavailable={queue.unavailable} onChange={applyQueueChanges} onReveal={revealFromPage} />
+    </> : goalsOpen ? <GoalMap sources={queue.sources} unavailable={queue.unavailable}
       initial={host ? host.graph ?? { goals: [] } : undefined} onChange={host?.onGoals}
       onRenameProject={(project, title) => {
         const source = queue.sources.find(s => s.id === project.workspace);
         if (!source || !source.forest.some(n => n.id === project.id && n.title === project.title)) return false;
         return applyQueueChanges(new Map([[source, updateNode(source.forest, project.id, node => ({ ...node, title }))]]));
       }}
-      onClose={() => { setGoalsOpen(false); setFocusRequest({ id: selectedId ?? '', edit: false }); }}
-      onReveal={(id, workspace) => { setGoalsOpen(false); revealTask(id, workspace); }} /> : <>
+      onClose={closePage} onReveal={revealFromPage} /> : <>
     {space && !fullPage && <div className={`space-strip ${draggedId ? 'receiving' : ''}`} role="group" aria-label={t('Switch workspace')}>
       <div className="space-tabs">
         {space.index.spaces.map(item => item.id === spaceId

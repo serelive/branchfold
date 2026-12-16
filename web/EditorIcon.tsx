@@ -1,6 +1,7 @@
 const paths = {
   expand: 'M4 10V4h6M14 4h6v6M20 14v6h-6M10 20H4v-6',
   shrink: 'M10 4v6H4m10-6v6h6M4 14h6v6m4 0v-6h6',
+  gantt: 'M3 4h9v2H3zM8 11h13v2H8zM5 18h10v2H5z',
   goals: 'M8 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z M22 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z M22 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z M8 11l8-5M8 13l8 5',
   flag: 'M5 21V4c5-4 9 4 15 0v10c-6 4-10-4-15 0',
   queue: 'M7 3v4m10-4v4M4 5h16v16H4zM4 10h16M8 14h8M8 17h5',

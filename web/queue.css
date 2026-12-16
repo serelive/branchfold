@@ -7,7 +7,8 @@
   height: 34px;
   font-weight: 500;
 }
-.queue-switch .queue-trigger { border-radius: 7px 0 0 7px; }
+.queue-switch .gantt-trigger { border-radius: 7px 0 0 7px; }
+.queue-switch .queue-trigger { border-radius: 0; margin-left: -1px; }
 .queue-switch .deadline-trigger { border-radius: 0 7px 7px 0; margin-left: -1px; }
 .queue-switch button[aria-pressed=true] { position: relative; background: var(--selection); color: var(--accent); border-color: var(--path); }
 main.with-queue { max-width: 1370px; }
@@ -144,7 +145,7 @@ main.with-queue { max-width: 1370px; }
   .time-queue { position: static; max-height: 45dvh; }
   .queue-day { padding-block: 6px; }
 }
-@media (max-width: 680px) {
+@media (max-width: 790px) {
   .queue-switch { margin-left: 4px; }
   .queue-switch button { padding-inline: 7px; }
   .queue-switch span { display: none; }
@@ -153,9 +154,14 @@ main.with-queue { max-width: 1370px; }
   .outline-editor .settings-trigger { margin-left: 3px; padding-inline: 7px; }
   .outline-editor .settings-trigger span { position: absolute; clip-path: inset(50%); }
 }
-@media (max-width: 370px) {
+@media (max-width: 410px) {
   .queue-switch button, .outline-editor .settings-trigger { padding-inline: 4px; }
   .brand .editor-icon { display: none; }
+}
+@media (max-width: 360px) {
+  .outline-editor > header { gap: 4px; }
+  .queue-switch button, .outline-editor .settings-trigger { padding-inline: 3px; }
+  .brand { font-size: 16px; }
 }
 .queue-head .queue-resize { display: grid; place-items: center; }
 .queue-head .queue-resize .editor-icon { width: 16px; height: 16px; }
