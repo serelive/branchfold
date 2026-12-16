@@ -585,16 +585,17 @@ load([task('Application',task('Submit')),task('Slides')])
 click('.deadline-trigger')
 third = '.queue-day:nth-child(3)'
 drag_queue('[data-row-id="Application"] .node-control',second+' time')
-assert js('return document.querySelectorAll(".ancestor-deadline").length')==1
-assert js('return document.querySelector("[data-row-id=Submit] .ancestor-deadline").title.endsWith(document.querySelector(arguments[0]).dateTime)', second+' time')
+assert js('return document.querySelectorAll(".task-deadline").length')==2
+assert js('return document.querySelector("[data-row-id=Submit] .task-deadline").title.endsWith(document.querySelector(arguments[0]).dateTime)', second+' time')
 assert 'metadata' not in stored()[0]['children'][0]
-(ARTIFACTS/'ancestor-deadline.png').write_bytes(base64.b64decode(req('/screenshot')))
+(ARTIFACTS/'task-deadline.png').write_bytes(base64.b64decode(req('/screenshot')))
 button('Remove deadline for Application')
-assert not js('return document.querySelector(".ancestor-deadline")')
+assert not js('return document.querySelector(".task-deadline")')
 drag_queue('[data-row-id="Submit"] .node-control',second+' time')
 assert queued(second)==['Submit']
 deadline = js('return document.querySelector(arguments[0]).dateTime', second+' time')
 assert stored()[0]['children'][0]['metadata']=={'deadlineDate':deadline,'deadlineOrder':1}
+assert js('return document.querySelector("[data-row-id=Submit] .task-deadline").title')=='Due '+deadline
 click('.queue-trigger')
 assert not js('return document.querySelector(".queue-link")')
 def preview_deadline(handle, target):

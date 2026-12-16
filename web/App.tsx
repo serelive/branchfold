@@ -7,7 +7,7 @@ import DragActions from './DragActions';
 import { QueueTagEditor } from './AnnotationPopover';
 import ToolEditor from './ToolEditor';
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type KeyboardEvent } from 'react';
-import { addNode, updateNode, toggleCompletion, toggleVisibility, isMarked, serializeForest, findNode, nodeLocation, nodePath, visibleNodes, deleteNode, moveNode, moveRelative, outlineMove, type OutlineMove, type Forest, type TaskNode, type DropPosition } from './tree';
+import { addNode, updateNode, toggleCompletion, toggleVisibility, isMarked, serializeForest, findNode, nodeLocation, nodePath, visibleNodes, deleteNode, moveNode, moveRelative, outlineMove, type OutlineMove, type Forest, type DropPosition } from './tree';
 import { nameKey, loadForest, saveForest, loadWorkspaces, workspaceKey, STORAGE_KEY, WORKSPACES_KEY, type Workspaces } from './storage';
 import { editQueue, moveAcross, restoreMove, stepHistory, type HistoryEntry, type Session, type Snapshot } from './workspaceMoves';
 import WorkspaceSwitcher from './WorkspaceSwitcher';
@@ -34,8 +34,7 @@ function download(content: BlobPart, format: 'json' | 'md' | 'pdf', name: string
   setTimeout(() => revoke(url), 1000);
 }
 const flatten = (nodes: Forest) => visibleNodes(nodes, new Set());
-function earliestDeadline(earliest: string | undefined, node: TaskNode) {
-  const day = dateFor(node, 'deadlines');
+function earliestDeadline(earliest: string | undefined, day: string | undefined) {
   return day && (!earliest || day < earliest) ? day : earliest;
 }
 const defaultSelection = (nodes: Forest) => nodes.find(node => !node.done && !node.children.length)?.id ?? nodes[0]?.id ?? null;
@@ -206,7 +205,8 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
   const displayForest = completionPreview ? toggleCompletion(outline, completionPreview) : outline;
   const scope = viewRootId ? findNode(displayForest, viewRootId) : undefined;
   const scopePath = scope ? nodePath(forest, scope.id) : [];
-  const deadlineAboveScope = scopePath.slice(0, -1).reduce<string | undefined>(earliestDeadline, undefined);
+  const deadlineAboveScope = scopePath.slice(0, -1).reduce<string | undefined>(
+    (earliest, node) => earliestDeadline(earliest, dateFor(node, 'deadlines')), undefined);
   const shown = scope ? [scope] : displayForest;
   const selectedPath = new Set(selectedId ? nodePath(shown, selectedId).map(node => node.id) : []);
   const visible = visibleNodes(shown, collapsed);
@@ -838,9 +838,12 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
     if (!selectedIds.has(id)) { setSelectedIds(new Set([id])); setSelectionAnchor(id); }
   }
   function renderNodes(nodes: Forest, level: number, ancestorDeadline: string | undefined) {
-    const deadlineHint = ancestorDeadline && t('Earliest ancestor deadline: {day}', { day: ancestorDeadline });
+    const ancestorHint = ancestorDeadline && t('Earliest ancestor deadline: {day}', { day: ancestorDeadline });
     const pathIndex = nodes.findIndex(node => selectedPath.has(node.id));
     return <ul className="nodes" role={level === 1 ? 'tree' : 'group'} aria-label={level === 1 ? t("Outline") : undefined} aria-multiselectable={level === 1 ? true : undefined}>{nodes.map((node, index) => {
+      const deadline = dateFor(node, 'deadlines');
+      const ownHint = deadline && t('Due {day}', { day: deadline });
+      const deadlineHint = ownHint && ancestorHint ? ownHint + ' · ' + ancestorHint : ownHint || ancestorHint;
       const label = node.title || t("untitled task");
       const tag = queueTag(node);
       const tools = taskTools(node);
@@ -890,10 +893,10 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
               {tools.map(tool => <span key={tool} className={`tool-badge tool-color-${toolColor(tool)}`} title={tool}>{tool}</span>)}
             </span>}
           </div>
-          {deadlineHint && <span className="ancestor-deadline" title={deadlineHint} aria-hidden="true"><EditorIcon name="flag" /></span>}
+          {deadlineHint && <span className="task-deadline" title={deadlineHint} aria-hidden="true"><EditorIcon name="flag" /></span>}
         </div>
         </div>
-        {node.children.length > 0 && !closed && renderNodes(node.children, level + 1, earliestDeadline(ancestorDeadline, node))}
+        {node.children.length > 0 && !closed && renderNodes(node.children, level + 1, earliestDeadline(ancestorDeadline, deadline))}
         <div className="drop-tail" data-tail-id={node.id} aria-hidden="true" />
       </li>;
     })}</ul>;

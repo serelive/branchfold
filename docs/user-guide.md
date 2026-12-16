@@ -66,7 +66,7 @@ Choose **Deadlines** beside **Queue** and drag a task onto its due date. You can
 
 Use **Queue** to plan when to work. For example, set a deadline of Friday and schedule the task for Wednesday. Moving the work to Thursday keeps the Friday deadline. Both views share completion, inherited tags and the original task.
 
-A small flag at the right of a task row means a parent or higher ancestor has a deadline. Hover over the flag to see the earliest of those dates. The task keeps its own deadline, if any.
+A small flag at the right of a task row means the task or an ancestor has a deadline. Hover over the flag to see the task’s own due date and the earliest ancestor deadline, when available.
 
 Turn on **Show deadlines** in **Queue** to see the Friday deadline beside Wednesday’s task and a flagged reminder on Friday. Unscheduled tasks also appear on their due dates. A task scheduled for its due date appears once with a **Due** flag. Click a reminder to open the task, or switch to **Deadlines** to change its due date. The switch starts off and remembers your choice locally.
 

@@ -68,6 +68,7 @@ exports.run = async function () {
           await waitFor(() => document.querySelector('.deadline-trigger[aria-pressed=true]') && !document.querySelector('.queue-link'));
           document.querySelector('.queue-day:nth-child(2) .queue-date button:last-child').click();
           await waitFor(() => document.querySelector('.queue-day:nth-child(2) .queue-link')?.textContent === 'Child');
+          await waitFor(() => document.querySelector('[role="treeitem"][aria-label="Child"] .task-deadline'));
           document.querySelector('.queue-trigger').click();
           await waitFor(() => document.querySelector('.queue-day:first-child .queue-link')?.textContent === 'Child');
           document.querySelector('.queue-options input').click();
