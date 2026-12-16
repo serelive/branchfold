@@ -43,7 +43,7 @@ An ordinary task needs only `- [ ] Title` or `- [x] Title`. Branchfold writes tw
 | `queueOrder` | Numeric rank within the date, smallest first. Fractional values allow inserting between entries. |
 | `deadlineDate` | Local due date in `YYYY-MM-DD` form. A task can have a deadline without a scheduled day. |
 | `deadlineOrder` | Numeric rank among tasks due on that date, independent of queue order. |
-| `archived: true` | Manually archived, completed root project. Excluded from Goals even when the outline shows all projects. |
+| `archived: true` | Manually archived root project. A project without subtasks can stay unchecked. Excluded from Goals even when the outline shows all projects. |
 | `hidden: true` | Manually hidden, completed subtask. Its descendants stay attached. |
 | `goalIds` | Array of goal IDs supported by this root project. A project can support multiple goals. |
 | `goalPosition` | Optional root card position as `[layer, row]`. Layers start at 1 and rows start at 0. |

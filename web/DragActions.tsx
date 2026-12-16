@@ -1,6 +1,6 @@
 import { useUI } from './preferences';
 import { taskTools, toolColor, toolKey, uniqueTools } from './toolAnnotation';
-import type { TaskNode } from './tree';
+import { visibilityKey, type TaskNode } from './tree';
 import EditorIcon from './EditorIcon';
 
 type Props = {
@@ -14,6 +14,7 @@ type Props = {
 
 export default function DragActions({ node, project, options, target, above, status }: Props) {
   const { t } = useUI();
+  const mark = visibilityKey(node, project);
   const assigned = new Set(taskTools(node).map(toolKey));
   const tools = uniqueTools([...options, ...taskTools(node)]);
   const zone = (action: string) => ({
@@ -33,7 +34,7 @@ export default function DragActions({ node, project, options, target, above, sta
       <span {...zone('focus')}>↗ {t('Focus subtree')}</span>
       <span {...zone('tag')}>{t('Queue tag')}</span>
       <span {...zone('pdf')}>{t('Export as PDF')}</span>
-      {node.done && (project
+      {mark && (project
         ? <span {...zone('archive')}>{t(node.metadata?.archived === true ? 'Unarchive' : 'Archive')}</span>
         : <span {...zone('hide')}>{t(node.metadata?.hidden === true ? 'Unhide' : 'Hide')}</span>)}
       <span {...zone('cell')} className="danger">{t('Delete cell')}</span>

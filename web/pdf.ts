@@ -3,7 +3,7 @@ import { PDFDocument, PageSizes, StandardFonts, rgb, type PDFFont, type PDFPage 
 import fontUrl from '@expo-google-fonts/noto-sans-sc/400Regular/NotoSansSC_400Regular.ttf?url';
 import { localDay, queueDate } from './queue';
 import { taskTools } from './toolAnnotation';
-import type { Forest } from './tree';
+import { isMarked, type Forest } from './tree';
 
 type Translate = (key: string, values?: Record<string, number>) => string;
 type Row = { title: string; details: string; done: boolean; path: number[] };
@@ -14,7 +14,7 @@ function rowsFor(nodes: Forest, projectRoots: boolean, t: Translate) {
     tasks.forEach((node, i) => {
       const path = [...parent, i + 1];
       const project = projectRoots && !parent.length;
-      const marked = node.done && node.metadata?.[project ? 'archived' : 'hidden'] === true;
+      const marked = isMarked(node, project);
       const details = [marked && t(project ? 'Archived' : 'Hidden'), queueDate(node), ...taskTools(node)];
       rows.push({ title: node.title.trim() || t('Untitled task'), done: node.done, path,
         details: details.filter(Boolean).join('  ·  ') });

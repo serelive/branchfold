@@ -109,6 +109,7 @@ Issues and PRs hold individual discussions. This tree tracks milestones, not Git
 - [x] b7: [archive finished projects and hide finished subtasks](docs/user-guide.md#archive-projects-and-hide-subtasks)
   - [x] Add separate three-way filters, reversible drag targets and keyboard access in both hosts
   - [x] Keep archived projects out of Goals and preserve links, dates and task data through restoration
+  - [x] Allow checked and unchecked leaf projects to use Archive and reserve Hide for checked subtasks. Verify drag and undo in Firefox.
   - [x] Expand only the first visible project on entry and keep selection visible
   - [x] Verify 155 tests, TypeScript, both builds, six Firefox suites and VS Code integration
   - [x] Document [Markdown storage](docs/markdown-storage.md) for tasks, queues, archives and goal maps across both hosts

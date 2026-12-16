@@ -7,7 +7,7 @@ import DragActions from './DragActions';
 import { QueueTagEditor } from './AnnotationPopover';
 import ToolEditor from './ToolEditor';
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type KeyboardEvent } from 'react';
-import { addNode, updateNode, toggleCompletion, toggleVisibility, serializeForest, findNode, nodeLocation, nodePath, visibleNodes, deleteNode, moveNode, moveRelative, outlineMove, type OutlineMove, type Forest, type DropPosition } from './tree';
+import { addNode, updateNode, toggleCompletion, toggleVisibility, isMarked, serializeForest, findNode, nodeLocation, nodePath, visibleNodes, deleteNode, moveNode, moveRelative, outlineMove, type OutlineMove, type Forest, type DropPosition } from './tree';
 import { nameKey, loadForest, saveForest, loadWorkspaces, workspaceKey, STORAGE_KEY, WORKSPACES_KEY, type Workspaces } from './storage';
 import { editQueue, moveAcross, restoreMove, stepHistory, type HistoryEntry, type Session, type Snapshot } from './workspaceMoves';
 import WorkspaceSwitcher from './WorkspaceSwitcher';
@@ -838,7 +838,7 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
       const tag = queueTag(node);
       const tools = taskTools(node);
       const project = level === 1 && (!scope || forest.some(root => root.id === node.id));
-      const marked = node.done && node.metadata?.[project ? 'archived' : 'hidden'] === true;
+      const marked = isMarked(node, project);
       const closed = collapsed.has(node.id);
       const preview = drop?.id === node.id ? `drop-${drop.position}` : '';
       const pathClass = selectedPath.has(node.id) ? `on-path ${node.id !== selectedId ? 'path-ancestor' : ''}` : '';

@@ -40,10 +40,21 @@ function clearVisibility(node: TaskNode): TaskNode {
   return Object.keys(fields).length ? { ...rest, metadata: fields } : rest;
 }
 
+export function visibilityKey(node: TaskNode, project: boolean) {
+  if (!project) return node.done ? 'hidden' : undefined;
+  // An archived leaf can gain children while "Show all" is enabled. Keep Unarchive available.
+  return node.done || !node.children.length || node.metadata?.archived === true ? 'archived' : undefined;
+}
+
+export function isMarked(node: TaskNode, project: boolean) {
+  return project ? node.metadata?.archived === true : node.done && node.metadata?.hidden === true;
+}
+
 export function toggleVisibility(forest: Forest, id: string): Forest {
   const node = findNode(forest, id);
-  if (!node?.done) return forest;
-  const key = forest.includes(node) ? 'archived' : 'hidden';
+  if (!node) return forest;
+  const key = visibilityKey(node, forest.includes(node));
+  if (!key) return forest;
   const clean = clearVisibility(node);
   return updateNode(forest, id, () => node.metadata?.[key] === true ? clean :
     { ...clean, metadata: { ...clean.metadata, [key]: true } });

@@ -7,7 +7,7 @@ const groups = [
     ['↑ ↓', 'Select task'], ['← →', 'Fold / expand'], ['Space', 'Toggle completion'],
     ['Ctrl+↑ ↓', 'Move up / down'], ['Ctrl+← →', 'Outdent / indent'], ['Backspace', 'Delete subtree'],
     ['T', 'Assign tools'], ['Q', 'Queue tag'], ['F', 'Focus subtree'], ['Shift+Delete', 'Delete cell'],
-    ['H', 'Archive, hide or restore finished work'],
+    ['H', 'Archive, hide or restore'],
   ]],
   ['Editing', [
     ['Enter', 'New task directly below'],

@@ -30,7 +30,7 @@ Each workspace records the same move in its history. Undo and redo update both t
 
 ## Finished work
 
-[Outline filtering](../web/outlineOperations.ts) applies the project and subtask preferences independently before subtree focus. A checked root uses `archived` and a checked non-root uses `hidden`. The marks travel with the task through Markdown, JSON and recovery drafts.
+[Outline filtering](../web/outlineOperations.ts) applies the project and subtask preferences independently before subtree focus. Roots use `archived`. A root with no children can be archived without changing its completion state. Other projects must be checked first. Only checked subtasks use `hidden`. The marks travel with the task through Markdown, JSON and recovery drafts.
 
 ```markdown
 - [x] Submit proposal <!--branchfold:{"archived":true,"tool":"VSCode"}-->

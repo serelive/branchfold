@@ -726,6 +726,30 @@ it('selects the first unfinished leaf after import and restores the previous sel
   expect(screen.getByRole('treeitem', { name: 'Beta' }).getAttribute('aria-selected')).toBe('true');
 });
 
+it.each([false, true])('archives a leaf project without changing completion (checked=%s)', async done => {
+  const user = userEvent.setup();
+  const project = { ...fixture[1], done, metadata: { queueDate: '2027-01-01' } };
+  localStorage.setItem(STORAGE_KEY, serializeForest([project]));
+  const view = render(<App />);
+  await dragToAction(user, 'Beta', 'archive');
+  expect(screen.queryByDisplayValue('Beta')).toBeNull();
+  expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).nodes[0]).toEqual({
+    ...project, metadata: { ...project.metadata, archived: true },
+  });
+  view.unmount();
+  render(<App />);
+  expect(screen.queryByDisplayValue('Beta')).toBeNull();
+  await openSettings(user);
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Finished projects' }), 'show');
+  await user.click(screen.getByRole('button', { name: 'Close settings' }));
+  expect(screen.getByText('Archived')).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Goals' }));
+  expect(document.querySelector('.goal-project')).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Task tree' }));
+  await navigate(user, 'Beta', 'h');
+  expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).nodes).toEqual([project]);
+});
+
 it('archives a finished project, restores it from Show all and preserves its links and tools', async () => {
   const user = userEvent.setup();
   const project = { ...fixture[0], done: true, metadata: { note: 'keep' }, tool: 'VSCode' };

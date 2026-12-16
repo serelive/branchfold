@@ -446,6 +446,17 @@ drop_action('Done','archive')
 assert 'metadata' not in stored()[0] and 'metadata' not in stored()[0]['children'][0]
 print('PASS: archive, hide, restore, goal exclusion and first visible project on reload')
 
+js('localStorage.clear()')
+for done in [False, True]:
+ solo = {**task('Solo'), 'done':done}
+ load([solo])
+ drop_action('Solo','archive')
+ assert stored() == [{**solo, 'metadata':{'archived':True}}]
+ assert not js('return document.querySelector("[data-row-id=Solo]")')
+ button('Undo')
+ assert stored() == [solo]
+print('PASS: checked and unchecked leaf projects offer Archive only and undo preserves completion')
+
 # Capture real PDF downloads from the drag dock and the settings panel.
 def watch_pdf_downloads():
  js('''const create = URL.createObjectURL;

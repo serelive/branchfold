@@ -138,7 +138,7 @@ A strip appears while you drag. Drop the task on one of these targets to act on 
 | New tool | Type a name and press Enter to create and assign it. |
 | Focus subtree | Show this branch. Use the breadcrumbs or Escape to go back. |
 | Export as PDF | Download the dragged branch or choose a PDF destination in VS Code. |
-| Archive / Unarchive | Remove a checked project from Goals or restore it with its links. |
+| Archive / Unarchive | Remove a project from Goals or restore it with its links. |
 | Hide / Unhide | Mark a checked subtask for hiding or clear the mark. |
 | Delete cell | Remove this task and promote its children in place. |
 | Delete subtree | Remove this task and its descendants. The target appears only for branches. |
@@ -147,15 +147,17 @@ Both delete targets act on release. **Undo** restores the removed tasks. If a mo
 
 ### Archive projects and hide subtasks
 
-Drag a checked root task onto **Archive** or a checked subtask onto **Hide**. Hiding a row hides its whole branch in the outline. The tasks keep their order, details and queue dates. Archived projects stay out of **Goals** even when visible in the outline.
+Drag a project’s handle onto **Archive**. A project with no subtasks can be archived whether checked or unchecked, and keeps its checkbox state. Projects with subtasks must be checked first.
+
+**Hide** is available only for checked subtasks. Hiding a row hides its whole branch in the outline. The tasks keep their order, details and queue dates. Archived projects stay out of **Goals** even when visible in the outline.
 
 In **Settings → Finished work**, choose separate filters for **Finished projects** and **Finished subtasks**.
 
 | Filter | What you see in the outline |
 | --- | --- |
-| Show all | All finished items, with labels on archived projects and hidden subtasks |
-| Hide archived only / Hide marked only (default) | Finished items you haven't manually archived or hidden |
-| Hide all | Only unfinished items in that category |
+| Show all | All items, with labels on archived projects and hidden subtasks |
+| Hide archived only / Hide marked only (default) | All items except those manually archived or hidden |
+| Hide all | Unfinished projects outside the archive, or unfinished subtasks |
 
 To restore an item, choose **Show all**, then drag its handle to **Unarchive** or **Unhide**. Pressing **H** in navigation mode toggles the same mark. Reopening an item clears its mark. **Undo** reverses the change. Filters leave saved tasks and exports intact.
 

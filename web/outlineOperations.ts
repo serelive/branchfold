@@ -1,4 +1,4 @@
-import type { Forest, TaskNode } from './tree';
+import { isMarked, type Forest, type TaskNode } from './tree';
 
 export type Visibility = 'show' | 'hide' | 'manual';
 export type Filters = { projects: Visibility; tasks: Visibility };
@@ -8,9 +8,8 @@ export type Filters = { projects: Visibility; tasks: Visibility };
 export function filterOutline(forest: Forest, filters: Filters, reveal?: Set<string>): Forest {
   function visit(nodes: Forest, root: boolean): Forest {
     const mode = root ? filters.projects : filters.tasks;
-    const flag = root ? 'archived' : 'hidden';
-    return nodes.filter(node => !node.done || mode === 'show' || reveal?.has(node.id) ||
-      (mode === 'manual' && node.metadata?.[flag] !== true))
+    return nodes.filter(node => mode === 'show' || reveal?.has(node.id) ||
+      (!isMarked(node, root) && (mode === 'manual' || !node.done)))
       .map(node => node.children.length ? { ...node, children: visit(node.children, false) } : node);
   }
   return visit(forest, true);
