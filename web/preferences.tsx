@@ -2,8 +2,10 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { chinese } from './translations';
 import type { Filters, Visibility } from './outlineOperations';
 
-type Preferences = { dark: boolean; chinese: boolean; showDeadlines: boolean; filters: Filters };
+export type DeadlineDisplay = 'hide' | 'icon' | 'days';
+type Preferences = { deadlineDisplay: DeadlineDisplay; dark: boolean; chinese: boolean; showDeadlines: boolean; filters: Filters };
 type UI = Preferences & { setDark: (value: boolean) => void; setChinese: (value: boolean) => void;
+  setDeadlineDisplay: (value: DeadlineDisplay) => void;
   setShowDeadlines: (value: boolean) => void;
   setFilter: (key: keyof Filters, mode: Visibility) => void; t: (text: string, values?: Record<string, string | number>) => string };
 const Context = createContext<UI | null>(null);
@@ -14,8 +16,9 @@ function Provider({ children }: { children: ReactNode }) {
       const stored = JSON.parse(localStorage.getItem(PREFERENCES_KEY) ?? '{}');
       const mode = (value: unknown) => value === 'show' || value === 'hide' ? value : 'manual';
       return { dark: stored?.dark === true, chinese: stored?.chinese === true, showDeadlines: stored?.showDeadlines === true,
+        deadlineDisplay: stored?.deadlineDisplay === 'hide' || stored?.deadlineDisplay === 'days' ? stored.deadlineDisplay : 'icon',
         filters: { projects: mode(stored?.filters?.projects), tasks: mode(stored?.filters?.tasks) } };
-    } catch { return { dark: false, chinese: false, showDeadlines: false, filters: { projects: 'manual', tasks: 'manual' } }; }
+    } catch { return { dark: false, chinese: false, showDeadlines: false, deadlineDisplay: 'icon', filters: { projects: 'manual', tasks: 'manual' } }; }
   });
   useEffect(() => {
     document.documentElement.dataset.theme = preferences.dark ? 'dark' : 'light';
@@ -24,6 +27,7 @@ function Provider({ children }: { children: ReactNode }) {
   }, [preferences]);
   const t: UI['t'] = (text, values = {}) => (preferences.chinese ? chinese[text] ?? text : text).replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match));
   return <Context.Provider value={{ ...preferences, t, setDark: dark => setPreferences(p => ({ ...p, dark })), setChinese: chinese => setPreferences(p => ({ ...p, chinese })),
+    setDeadlineDisplay: deadlineDisplay => setPreferences(p => ({ ...p, deadlineDisplay })),
     setShowDeadlines: showDeadlines => setPreferences(p => ({ ...p, showDeadlines })),
     setFilter: (key, mode) => setPreferences(p => ({ ...p, filters: { ...p.filters, [key]: mode } })) }}>{children}</Context.Provider>;
 }

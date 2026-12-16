@@ -157,3 +157,13 @@ main.with-queue { max-width: 1370px; }
   .queue-switch button, .outline-editor .settings-trigger { padding-inline: 4px; }
   .brand .editor-icon { display: none; }
 }
+.queue-head .queue-resize { display: grid; place-items: center; }
+.queue-head .queue-resize .editor-icon { width: 16px; height: 16px; }
+.queue-page .time-queue { position: static; max-height: calc(100dvh - 158px); min-height: 220px; }
+.queue-page .queue-head h2 { margin: 0 auto 0 4px; }
+.queue-page .queue-head input { max-width: 150px; }
+@media (max-width: 540px) {
+  .queue-page .queue-head { flex-wrap: wrap; }
+  .queue-page .queue-head h2 { flex-basis: 100%; }
+  .queue-page .queue-head input { max-width: none; }
+}

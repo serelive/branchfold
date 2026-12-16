@@ -103,7 +103,11 @@ nav button[aria-current] { font-weight: 600; color: var(--text); }
 .title:not([readonly]) { background: var(--surface); outline-offset: -2px; text-overflow: clip; }
 .done .title { text-decoration: line-through; color: var(--muted); }
 .visibility-tag { color: var(--muted); font-size: 11px; margin-inline: 4px; }
-.task-deadline { display: grid; place-items: center; color: var(--warning-text); margin-right: 5px; }
+.task-deadline { display: inline-flex; align-items: center; gap: 3px; margin-right: 5px; color: var(--warning-text); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.task-deadline.overdue { color: var(--danger); }
+.task-deadline path { vector-effect: non-scaling-stroke; stroke-width: var(--leaf-stroke); }
+.deadline-setting { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 34px; }
+.deadline-setting select { padding: 4px 6px; max-width: 62%; }
 .task-deadline .editor-icon { width: 15px; height: 15px; }
 .hidden-projects { color: var(--muted); font-size: 13px; text-align: center; }
 .drag-handle { position: relative; z-index: 1; flex: 0 0 24px; width: 24px; height: 24px; margin-left: 6px; border: 0; padding: 0; background: transparent; display: grid; place-items: center; cursor: grab; touch-action: none; border-radius: 50%; transition: background-color 140ms ease; }
@@ -120,9 +124,11 @@ nav button[aria-current] { font-weight: 600; color: var(--text); }
 .task-anchor.checked .anchor-inner { opacity: 0; transform: scale(.6); }
 .task-anchor.checked .anchor-check { opacity: 1; transform: scale(1); }
 .task-anchor:not(.parent):not(.checked) { border-width: 0; }
-.anchor-leaf { position: absolute; width: 18px; height: 18px; fill: none; stroke: var(--leaf); stroke-width: 1.5px; transition: opacity 140ms ease, stroke 140ms ease; }
+.workspace { --leaf-stroke: 1.5px; }
+.workspace.leaf-drawings { --leaf-stroke: 2px; }
+.anchor-leaf { position: absolute; width: 18px; height: 18px; fill: none; stroke: var(--leaf); stroke-width: var(--leaf-stroke, 1.5px); transition: opacity 140ms ease, stroke 140ms ease; }
 .leaf-drawing { display: none; }
-.leaf-drawings .anchor-leaf { stroke-width: 2px; }
+.leaf-drawings .anchor-leaf { stroke-width: var(--leaf-stroke, 2px); }
 .leaf-drawings .leaf-ring { display: none; }
 .leaf-drawings .leaf-drawing { display: initial; stroke-linecap: round; stroke-linejoin: round; }
 .task-anchor.checked .anchor-leaf { opacity: 0; }

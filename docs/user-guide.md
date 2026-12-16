@@ -52,6 +52,8 @@ The browser saves the shared map locally. Choose **All information** with **Incl
 
 Choose **Queue** to see days beside the task tree, or below it on narrow screens. The browser combines all workspaces and labels each entry with its source. VS Code shows the current document. Use **Today**, the date picker or the week arrows to find a day.
 
+Use the expand icon in **Queue** or **Deadlines** to give the list the whole page. You can still drag entries between dates and mark tasks complete. Choose a title to reveal the task in the tree, or press Esc or use the shrink icon to return to the sidebar.
+
 - **Schedule** a task or branch by dragging its handle onto a date. The **+** beside a date adds the current selection. A task has one scheduled day. Its descendants keep their own dates.
 - **Reorder** by dragging a queue handle to the blue line between entries. Drop on another date to move the entry to the end of that day, or between its tasks to choose a position. With a queue handle focused, Ctrl/Cmd+↑ or ↓ moves the entry within its day.
 - **Complete or reopen** a leaf by clicking its handle. For a branch, hold its handle and release to confirm. Dragging cancels the preview. You can also focus any task handle in the queue and press Space. Checking a branch checks its descendants. Reopening it leaves them checked.
@@ -67,6 +69,8 @@ Choose **Deadlines** beside **Queue** and drag a task onto its due date. You can
 Use **Queue** to plan when to work. For example, set a deadline of Friday and schedule the task for Wednesday. Moving the work to Thursday keeps the Friday deadline. Both views share completion, inherited tags and the original task.
 
 A small flag at the right of a task row means the task or an ancestor has a deadline. Hover over the flag to see the task’s own due date and the earliest ancestor deadline, when available.
+
+In **Settings → Tree display → Deadline flags**, choose **Hide**, **Icon only** (default) or **Icon with days left**. The count uses the earliest of those dates and your local calendar. It shows **Today** on the due day and days late afterward.
 
 Turn on **Show deadlines** in **Queue** to see the Friday deadline beside Wednesday’s task and a flagged reminder on Friday. Unscheduled tasks also appear on their due dates. A task scheduled for its due date appears once with a **Due** flag. Click a reminder to open the task, or switch to **Deadlines** to change its due date. The switch starts off and remembers your choice locally.
 

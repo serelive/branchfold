@@ -15,7 +15,7 @@ import NodeControl from './NodeControl';
 import { deleteCell, expandToFirstUnchecked, completedBranches, entryFolds, filterOutline, type Visibility } from './outlineOperations';
 import { appendForest, decodeMarkdown, exportMarkdown } from './markdown';
 import type { ReactNode, RefObject } from 'react';
-import { PreferencesProvider, useUI } from './preferences';
+import { PreferencesProvider, useUI, type DeadlineDisplay } from './preferences';
 import EditorIcon from './EditorIcon';
 import ShortcutGuide from './ShortcutGuide';
 import SettingsPanel from './SettingsPanel';
@@ -23,7 +23,7 @@ import GoalMap from './GoalMap';
 import { browserExport, exportNodes, previewRestore, readBackupFile } from './backup';
 import type { Graph } from './goals';
 import TimeQueue, { useQueue, queueTarget, type QueueView } from './TimeQueue';
-import { localDay, placeInQueue, dateFor, queueTag, setQueueTag, type QueueChanges, type QueueEntry, type QueueKind, type QueueTarget } from './queue';
+import { daysBetween, localDay, placeInQueue, dateFor, queueTag, setQueueTag, type QueueChanges, type QueueEntry, type QueueKind, type QueueTarget } from './queue';
 
 function download(content: BlobPart, format: 'json' | 'md' | 'pdf', name: string) {
   const type = format === 'pdf' ? 'application/pdf' : format === 'json' ? 'application/json' : 'text/markdown;charset=utf-8';
@@ -116,7 +116,17 @@ function BrowserEditor(queue: QueueProps) {
 }
 
 function Editor({ document: host, space, panel, setPanel, queueView }: AppProps & QueueProps & { space?: BrowserSpace }) {
-  const { t, filters, setFilter } = useUI();
+  const { t, filters, setFilter, deadlineDisplay, setDeadlineDisplay } = useUI();
+  const [today, setToday] = useState(() => localDay());
+  useEffect(() => {
+    const tick = setInterval(() => setToday(localDay()), 60000);
+    return () => clearInterval(tick);
+  }, []);
+  function countdown(days: number) {
+    if (!days) return t('Today');
+    if (days < 0) return t(days === -1 ? '1 day late' : '{count} days late', { count: -days });
+    return t(days === 1 ? '1 day left' : '{count} days left', { count: days });
+  }
   const spaceId = space?.index.active;
   const catalogKey = workspaceKey(CATALOG_KEY, spaceId);
   const [initial] = useState(() => {
@@ -167,6 +177,7 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
   const [folds, setFolds] = useState({ schedule: new Set<string>(), deadlines: new Set<string>() });
   const foldedDays = folds[kind];
   const [revision, refreshQueue] = useState(0);
+  const [fullPage, setFullPage] = useState(false);
   const [goalsOpen, setGoalsOpen] = useState(false);
   const queue = useQueue(!!panel || goalsOpen, forest, space?.index, revision, kind);
   const [dropSpace, setDropSpace] = useState<string | null>(null);
@@ -299,6 +310,7 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
     }
   }
   function revealTask(id: string, workspace?: string) {
+    setFullPage(false);
     if (space && workspace && workspace !== spaceId) {
       if (switchSpace({ ...space.index, active: workspace })) space.setReveal(id);
       else setTransfer({ error: 'Workspace changes could not be saved. Export your tasks before reloading.' });
@@ -552,7 +564,7 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
   }
   // Firefox can dispatch clipboard events on the body or the last selection container.
   useEffect(() => {
-    if (goalsOpen) return;
+    if (goalsOpen || fullPage) return;
     const copy = (event: ClipboardEvent) => clipboard(event, 'copy');
     const cut = (event: ClipboardEvent) => clipboard(event, 'cut');
     const paste = (event: ClipboardEvent) => clipboard(event, 'paste');
@@ -625,6 +637,9 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
     }
     if (pendingCut && event.key === 'Escape' && !composing.current) { event.preventDefault(); setPendingCut(null); setNotice('Cut cancelled.'); return; }
     if (initial.error || composing.current || event.nativeEvent.isComposing || event.keyCode === 229) return;
+    if (fullPage && event.key === 'Escape') {
+      event.preventDefault(); setFullPage(false); return;
+    }
     const target = event.target as HTMLElement;
     const row = target.closest<HTMLElement>('[data-row-id]');
     const id = row?.dataset.rowId;
@@ -838,10 +853,12 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
     if (!selectedIds.has(id)) { setSelectedIds(new Set([id])); setSelectionAnchor(id); }
   }
   function renderNodes(nodes: Forest, level: number, ancestorDeadline: string | undefined) {
-    const ancestorHint = ancestorDeadline && t('Earliest ancestor deadline: {day}', { day: ancestorDeadline });
+    const ancestorHint = deadlineDisplay !== 'hide' && ancestorDeadline ? t('Earliest ancestor deadline: {day}', { day: ancestorDeadline }) : undefined;
     const pathIndex = nodes.findIndex(node => selectedPath.has(node.id));
     return <ul className="nodes" role={level === 1 ? 'tree' : 'group'} aria-label={level === 1 ? t("Outline") : undefined} aria-multiselectable={level === 1 ? true : undefined}>{nodes.map((node, index) => {
-      const deadline = dateFor(node, 'deadlines');
+      const deadline = deadlineDisplay === 'hide' ? undefined : dateFor(node, 'deadlines');
+      const earliest = earliestDeadline(ancestorDeadline, deadline);
+      const days = earliest && deadlineDisplay === 'days' ? daysBetween(today, earliest) : undefined;
       const ownHint = deadline && t('Due {day}', { day: deadline });
       const deadlineHint = ownHint && ancestorHint ? ownHint + ' · ' + ancestorHint : ownHint || ancestorHint;
       const label = node.title || t("untitled task");
@@ -893,10 +910,12 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
               {tools.map(tool => <span key={tool} className={`tool-badge tool-color-${toolColor(tool)}`} title={tool}>{tool}</span>)}
             </span>}
           </div>
-          {deadlineHint && <span className="task-deadline" title={deadlineHint} aria-hidden="true"><EditorIcon name="flag" /></span>}
+          {deadlineHint && <span className={`task-deadline${days !== undefined && days < 0 ? ' overdue' : ''}`} title={deadlineHint} aria-hidden="true">
+            <EditorIcon name="flag" />{days !== undefined && countdown(days)}
+          </span>}
         </div>
         </div>
-        {node.children.length > 0 && !closed && renderNodes(node.children, level + 1, earliestDeadline(ancestorDeadline, deadline))}
+        {node.children.length > 0 && !closed && renderNodes(node.children, level + 1, earliest)}
         <div className="drop-tail" data-tail-id={node.id} aria-hidden="true" />
       </li>;
     })}</ul>;
@@ -908,7 +927,8 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
   const movePrompt = selectedIds.size > 1
     ? t('Move {count} selected tasks to {name}', { count: selectedIds.size, name: dropName })
     : t('Move to {name}', { name: dropName });
-  return <main className={`outline-editor${goalsOpen ? ' with-goals' : panel ? ' with-queue' : ''}`} onKeyDown={keyboard}>
+  const showTree = !goalsOpen && !fullPage;
+  return <main className={`outline-editor${goalsOpen ? ' with-goals' : fullPage ? ' queue-page' : panel ? ' with-queue' : ''}`} onKeyDown={keyboard}>
     <header>
       <h1 className="brand"><EditorIcon name="branch" />{t("Branchfold")}</h1>
       {!initial.error && <div className="toolbar">
@@ -920,14 +940,14 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
           <EditorIcon name="redo" /><span className="sr-only">{t("Redo")}</span>
         </button>
         </>}
-        <button className="goals-trigger" aria-label={goalsOpen ? t('Task tree') : t('Goals')} title={goalsOpen ? t('Task tree') : t('Long-term goals')}
+        <button className="goals-trigger" aria-label={t(showTree ? 'Goals' : 'Task tree')} title={t(showTree ? 'Long-term goals' : 'Task tree')}
           onClick={() => {
-            setGoalsOpen(!goalsOpen); setAnnotation(null); setEditingId(null);
-            if (goalsOpen) setFocusRequest({ id: selectedId ?? '', edit: false });
+            setGoalsOpen(showTree); setFullPage(false); setAnnotation(null); setEditingId(null);
+            if (!showTree) setFocusRequest({ id: selectedId ?? '', edit: false });
           }}>
-          {goalsOpen ? '← ' + t('Task tree') : <><EditorIcon name="goals" /><span>{t('Goals')}</span></>}
+          {showTree ? <><EditorIcon name="goals" /><span>{t('Goals')}</span></> : '← ' + t('Task tree')}
         </button>
-        {!goalsOpen && <>
+        {showTree && <>
         <div className="queue-switch">
           <button className="queue-trigger" aria-label={t('Queue')} title={t('Time queue')} aria-pressed={panel === 'schedule'}
             onClick={() => setPanel(panel === 'schedule' ? null : 'schedule')}><EditorIcon name="queue" /><span>{t('Queue')}</span></button>
@@ -943,6 +963,13 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
             <button aria-pressed={uncheckedBars} onClick={() => setUncheckedBars(current => !current)}>{t("Unchecked branch bars")}</button>
             <button aria-pressed={expandedBars} onClick={() => setExpandedBars(current => !current)}>{t("Expanded branch bars")}</button>
             <button aria-pressed={leafDrawings} onClick={() => setLeafDrawings(current => !current)}>{t("Leaf drawings")}</button>
+            <label className="deadline-setting">{t('Deadline flags')}
+              <select value={deadlineDisplay} onChange={event => setDeadlineDisplay(event.target.value as DeadlineDisplay)}>
+                <option value="hide">{t('Hide')}</option>
+                <option value="icon">{t('Icon only')}</option>
+                <option value="days">{t('Icon with days left')}</option>
+              </select>
+            </label>
           </fieldset>
           <fieldset className="files finished-work"><legend>{t('Finished work')}</legend>
             {(['projects','tasks'] as const).map(key => <label key={key}>
@@ -1013,7 +1040,7 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
       }}
       onClose={() => { setGoalsOpen(false); setFocusRequest({ id: selectedId ?? '', edit: false }); }}
       onReveal={(id, workspace) => { setGoalsOpen(false); revealTask(id, workspace); }} /> : <>
-    {space && <div className={`space-strip ${draggedId ? 'receiving' : ''}`} role="group" aria-label={t('Switch workspace')}>
+    {space && !fullPage && <div className={`space-strip ${draggedId ? 'receiving' : ''}`} role="group" aria-label={t('Switch workspace')}>
       <div className="space-tabs">
         {space.index.spaces.map(item => item.id === spaceId
           ? <WorkspaceSwitcher key={item.id} index={space.index} tabScroll={space.tabScroll} canDelete={!initial.error && !saveError} onUpdate={switchSpace} />
@@ -1043,7 +1070,7 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
     </div>}
     {initial.error ? <section role="alert" className="warning"><h2>{t("Your saved tree could not be opened.")}</h2><p>{t("Editing is paused to protect existing data. Storage may be unavailable, or the saved format may be invalid. No data has been overwritten. Restore browser storage access or recover the original data before reloading.")}</p></section> : <>
       <div className="editor-layout">
-      <section className={`workspace ${directoryGuides ? 'directory-guides' : ''} ${leafDrawings ? 'leaf-drawings' : ''} ${ancestorTitles ? 'ancestor-titles' : ''} ${draggedId ? 'is-dragging' : ''}`} aria-label={t("Task tree")} ref={editor}>
+      <section hidden={fullPage} className={`workspace ${directoryGuides ? 'directory-guides' : ''} ${leafDrawings ? 'leaf-drawings' : ''} ${ancestorTitles ? 'ancestor-titles' : ''} ${draggedId ? 'is-dragging' : ''}`} aria-label={t("Task tree")} ref={editor}>
         {importError && <p role="alert" className="warning">{t("Backup not imported:")} {t(importError)}</p>}
         {restorePreview && space && <section className="import-preview" aria-label={t('Backup preview')}>
           <h3>{t('Replace all workspaces?')}</h3>
@@ -1107,6 +1134,7 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
             t('Drop to apply · Esc to cancel')} />}
       </section>
       {panel && <TimeQueue key={panel} {...queue} view={queueView} drop={queueDrop} dragging={queueDrag}
+        today={today} fullPage={fullPage} onResize={() => { setFullPage(!fullPage); setEditingId(null); setAnnotation(null); }}
         draggedTask={queueDrag?.node ?? dragged}
         foldedDays={foldedDays} onToggleDay={toggleDay}
         selected={selectedIds} onArrange={arrangeQueue} onComplete={completeQueuedTask} onReveal={revealTask} leafDrawings={leafDrawings}
@@ -1119,7 +1147,7 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
           {!!forest.length && <span className="mode" aria-live="polite">{editingId ? t("Editing") : t("Navigation")}</span>}
           <span role="status" className={saveError ? 'warning' : 'save-status'}>{host ? host.status : saveError ? t("Changes are only in memory: browser storage could not save them. Export JSON before leaving.") : t("Saved in this browser")}{notice && ` · ${t(notice)}`}</span>
         </div>
-        <ShortcutGuide />
+        {!fullPage && <ShortcutGuide />}
       </footer>
     </>}
     </>}

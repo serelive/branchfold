@@ -12,6 +12,10 @@ export function validDay(day: unknown): day is string {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === day;
 }
 
+export function daysBetween(start: string, end: string) {
+  return (Date.parse(end) - Date.parse(start)) / 86400000;
+}
+
 export function offsetDay(day: string, count: number) {
   const date = new Date(day);
   date.setUTCDate(date.getUTCDate() + count);

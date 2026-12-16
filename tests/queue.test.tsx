@@ -395,3 +395,43 @@ it('round-trips two independent date fields and ignores impossible dates', () =>
     expect([...groupByDay([{ forest }]).keys()]).toEqual([day]);
   }
 });
+
+it('remembers the outline flag style and counts local days until the earliest applicable deadline', () => {
+  const today = localDay();
+  const dated = (name: string, delta: number, children: Forest = []) => ({
+    ...task(name, children), metadata: { deadlineDate: offsetDay(today, delta) },
+  });
+  const forest = [dated('Plan', 2, [dated('Later', 4), dated('Now', 0), dated('Late', -1)])];
+  saveForest(localStorage, forest);
+  const view = render(<App />);
+  const flags = () => Array.from(document.querySelectorAll('.task-deadline'), el => el.textContent);
+  expect(flags()).toEqual(['', '', '', '']);
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  const select = screen.getByRole('combobox', { name: 'Deadline flags' });
+  fireEvent.change(select, { target: { value: 'hide' } });
+  expect(flags()).toEqual([]);
+  fireEvent.change(select, { target: { value: 'days' } });
+  expect(flags()).toEqual(['2 days left', '2 days left', 'Today', '1 day late']);
+  view.unmount();
+  render(<App />);
+  expect(flags()).toEqual(['2 days left', '2 days left', 'Today', '1 day late']);
+  expect(loadForest(localStorage)).toEqual(forest);
+});
+
+it.each(['Queue', 'Deadlines'])('expands %s, preserves folds, and returns to the source task', kind => {
+  const item = { ...task('Talk', [task('Notes')]), metadata: { queueDate: day, deadlineDate: day } };
+  openQueue([item]);
+  if (kind === 'Deadlines') fireEvent.click(button(kind));
+  fireEvent.click(button('Expand ' + kind));
+  expect(screen.queryByRole('tree')).toBeNull();
+  expect(screen.getByRole('heading', { name: kind })).toBeTruthy();
+  fireEvent.click(document.querySelector('.queue-handle')!);
+  expect(order()).toEqual(['Talk', 'Notes']);
+  fireEvent.click(button('Return to sidebar'));
+  expect(screen.getByRole('tree')).toBeTruthy();
+  expect(order()).toEqual(['Talk', 'Notes']);
+  fireEvent.click(button('Expand ' + kind));
+  fireEvent.click(button('Show Talk in task tree'));
+  expect(document.activeElement).toBe(screen.getByRole('treeitem', { name: 'Talk' }));
+  expect(loadForest(localStorage)).toEqual([item]);
+});

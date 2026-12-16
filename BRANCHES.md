@@ -140,3 +140,4 @@ Issues and PRs hold individual discussions. This tree tracks milestones, not Git
   - [x] Verify 184 tests, TypeScript, both builds, Firefox drag and layout checks, and VS Code integration
   - [x] Add an optional deadline display in Queue and remember the choice locally. Verify same-day entries, independent scheduling, Firefox layouts and VS Code.
   - [x] Flag tasks with their own or an ancestor’s deadline and verify both dates through focus, moves and undo.
+  - [x] Match the leaf stroke, offer three deadline flag modes and expand either queue to a full page. Verify 193 tests, both builds, Firefox and VS Code.

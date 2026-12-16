@@ -651,3 +651,20 @@ for width in [320,375,760,1200]:
  assert js('return [...document.querySelectorAll(".time-queue,.queue-options,.queue-days")].every(el=>el.scrollWidth<=el.clientWidth)'),width
 print('PASS: show deadlines in Queue, reload, independent dates and narrow layouts')
 print('PASS: drag deadlines, due markers and late indication, separate rescheduling, reload, undo and narrow layouts')
+
+js('document.querySelector("main").style.width=""')
+assert js('return getComputedStyle(document.querySelector(".task-deadline path")).strokeWidth === getComputedStyle(document.querySelector(".workspace .anchor-leaf")).strokeWidth')
+click('.settings-trigger')
+for mode in ['hide','days']:
+ js('const s=document.querySelector(".deadline-setting select");s.value=arguments[0];s.dispatchEvent(new Event("change",{bubbles:true}))',mode)
+ assert js('return document.querySelector(".task-deadline")?.textContent ?? null') == (None if mode=='hide' else '2 days left')
+click('.settings-heading button')
+for trigger in ['.queue-trigger','.deadline-trigger']:
+ if trigger=='.deadline-trigger': click(trigger)
+ click('.queue-resize')
+ assert js('return !!document.querySelector(".queue-page") && !document.querySelector(".workspace").getClientRects().length')
+ assert js('return document.querySelector(".time-queue").clientWidth>800')
+ (ARTIFACTS/(trigger[1:]+'-page.png')).write_bytes(base64.b64decode(req('/screenshot')))
+ click('.queue-resize')
+ assert js('return !!document.querySelector(".workspace").getClientRects().length')
+print('PASS: flag stroke, deadline display settings and both full-page queues')

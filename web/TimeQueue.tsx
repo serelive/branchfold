@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react';
-import { dateFor, groupByDay, localDay, offsetDay, queueTags, validDay, type QueueEntry, type QueueKind, type QueueSource, type QueueTarget } from './queue';
+import { dateFor, groupByDay, offsetDay, queueTags, validDay, type QueueEntry, type QueueKind, type QueueSource, type QueueTarget } from './queue';
 import { loadForest, type Workspaces } from './storage';
 import { useUI } from './preferences';
 import { visibleNodes, type Forest, type TaskNode } from './tree';
@@ -50,6 +50,9 @@ export function queueTarget(hit: Element | null, y: number): QueueTarget | null 
 }
 
 type Props = ReturnType<typeof useQueue> & {
+  fullPage: boolean;
+  onResize: () => void;
+  today: string;
   view: RefObject<QueueView>;
   drop: QueueTarget | null;
   dragging: QueueEntry | null;
@@ -70,7 +73,7 @@ type Props = ReturnType<typeof useQueue> & {
 
 const span = 42;
 
-export default function TimeQueue({ active, kind, sources, draggedTask, groups, unavailable, view, drop, dragging, selected, leafDrawings, foldedDays, onToggleDay,
+export default function TimeQueue({ fullPage, onResize, today, active, kind, sources, draggedTask, groups, unavailable, view, drop, dragging, selected, leafDrawings, foldedDays, onToggleDay,
   onArrange, onComplete, onReveal, onPointerDown, onPointerMove, onPointerUp, onCancel, ignoreClick }: Props) {
   const { t, chinese, showDeadlines, setShowDeadlines } = useUI();
   const deadlines = kind === 'deadlines';
@@ -79,7 +82,7 @@ export default function TimeQueue({ active, kind, sources, draggedTask, groups, 
     [showDeadlines, deadlines, sources]);
   const due = !deadlines && draggedTask ? dateFor(draggedTask, 'deadlines') : undefined;
   const late = due && drop && drop.day > due;
-  const [today, setToday] = useState(() => localDay());
+  const resizeLabel = t(fullPage ? 'Return to sidebar' : deadlines ? 'Expand Deadlines' : 'Expand Queue');
   const [start, setStart] = useState(view.current.start);
   const [expanded, setExpanded] = useState(new Set<string>());
   const [preview, setPreview] = useState<TaskNode | null>(null);
@@ -89,10 +92,6 @@ export default function TimeQueue({ active, kind, sources, draggedTask, groups, 
   const format = useMemo(() => new Intl.DateTimeFormat(chinese ? 'zh-CN' : 'en-US',
     { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }), [chinese]);
 
-  useEffect(() => {
-    const tick = setInterval(() => setToday(localDay()), 60000);
-    return () => clearInterval(tick);
-  }, []);
 
   const days = new Set(groups.keys());
   overlay?.forEach((_, day) => days.add(day));
@@ -188,16 +187,20 @@ export default function TimeQueue({ active, kind, sources, draggedTask, groups, 
 
   return <aside className={`time-queue ${leafDrawings ? "leaf-drawings" : ""}`} aria-label={t(deadlines ? 'Deadlines' : 'Time queue')}>
     <div className="queue-head">
+      {fullPage && <h2>{t(deadlines ? 'Deadlines' : 'Queue')}</h2>}
       <button onClick={() => jump(today)}>{t('Today')}</button>
       <input type="date" aria-label={t('Jump to date')} min="0001-01-01" max="9999-12-31" value={start}
         onChange={event => jump(event.target.value)} />
       <button aria-label={t('Previous week')} title={t('Previous week')} onClick={() => jump(offsetDay(start, -7))}>‹</button>
       <button aria-label={t('Next week')} title={t('Next week')} onClick={() => jump(offsetDay(start, 7))}>›</button>
+      <button className="queue-resize" aria-label={resizeLabel} title={resizeLabel} onClick={onResize}>
+        <EditorIcon name={fullPage ? 'shrink' : 'expand'} />
+      </button>
     </div>
     <div className="queue-hint">
-      {deadlines ? <p>{t('Drag to set a deadline. + sets it for the selection.')}</p> :
+      {deadlines ? <p>{t(fullPage ? 'Drag to reorder or change dates' : 'Drag to set a deadline. + sets it for the selection.')}</p> :
         <div className="queue-options" style={{ visibility: due ? 'hidden' : 'visible' }}>
-          <span>{t('Drag to schedule or use +')}</span>
+          <span>{t(fullPage ? 'Drag to reorder or change dates' : 'Drag to schedule or use +')}</span>
           <label className="setting-toggle">{t('Show deadlines')}
             <input type="checkbox" checked={showDeadlines} onChange={e => setShowDeadlines(e.target.checked)} />
           </label>
@@ -228,9 +231,9 @@ export default function TimeQueue({ active, kind, sources, draggedTask, groups, 
               {folded && count > 0 && <span>{count}</span>}
             </button>
             {marked && <span className="due-marker"><EditorIcon name="flag" />{t('Due')}</span>}
-            <button disabled={!selected.size} title={t(deadlines ? 'Set deadline for selection' : 'Schedule selected tasks')}
+            {!fullPage && <button disabled={!selected.size} title={t(deadlines ? 'Set deadline for selection' : 'Schedule selected tasks')}
               aria-label={t(deadlines ? 'Set deadline for {day}' : 'Schedule selection on {day}', { day })}
-              onClick={() => onArrange({ day })}>+</button>
+              onClick={() => onArrange({ day })}>+</button>}
           </div>
           {entries && !folded && <ul>{entries.map((item, i) => entry(item, day, i))}</ul>}
           {!folded && !!references?.length && <div className="queue-deadlines">

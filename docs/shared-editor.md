@@ -80,7 +80,9 @@ The sidebar keeps separate date windows, scroll positions and folded dates for e
 
 **Show deadlines** is a local display preference, off by default. Queue adds a due date badge to scheduled rows and lists due tasks below each day’s schedule in deadline order. A task already scheduled on that day gets just the badge. Deadline reminders link to their source tasks and have no scheduled position. The drag hint works with either setting.
 
-The outline passes the earliest valid ancestor deadline down each branch, including ancestors above a focused subtree. A single flag shows when either the task or an ancestor has a deadline. Its tooltip and accessible description identify both dates when present. The flag works independently of the Queue display preference and adds no metadata.
+The outline passes the earliest valid ancestor deadline down each branch, including ancestors above a focused subtree. A single flag shows when either the task or an ancestor has a deadline. Its tooltip and accessible description identify both dates when present. The local deadline flag preference hides the flag, shows the icon alone (default) or counts local calendar days to the earlier date. The Queue display preference remains independent.
+
+Expanding either sidebar keeps the same list mounted, preserving scroll, folded days and expanded tasks. The full page supports reordering, rescheduling and completion. Return to the sidebar to assign dates to the outline selection.
 
 **Queue tag** on the drag strip and **Q** in navigation mode edit one `queueTag` on the selected task. The queue collects distinct tags from root to task as it walks each source tree. Expanded rows use the same rule as independently scheduled entries. Inherited tags stay in the view, so reparenting and undo update context without writing to descendants.
 
