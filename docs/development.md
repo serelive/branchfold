@@ -24,7 +24,7 @@ Then run:
 python3 tests/browser_regression.py
 ```
 
-Run `python3 tests/browser_markdown.py` against the same test servers for Markdown conversion, source preservation, workspace switching, clipboard, subtree moves, queue reordering, Gantt date edits, goal connections and reload. To exercise the actual VS Code save and undo path after `npm run build:extension`:
+Run `python3 tests/browser_markdown.py` against the same test servers for Markdown conversion, source preservation, workspace tab management, clipboard, subtree moves, queue reordering, Gantt row alignment, local time expansion and quarter-hour edits, goal connections and reload. To exercise the actual VS Code save and undo path after `npm run build:extension`:
 
 ```sh
 code --extensionDevelopmentPath="$PWD/extension" \

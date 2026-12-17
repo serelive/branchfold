@@ -1,176 +1,323 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
-import { changePlan, ganttAxis, ganttProjects, type Endpoint, type Plan } from './gantt';
-import { daysBetween, offsetDay, type QueueChanges, type QueueSource } from './queue';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { createPortal } from 'react-dom';
+import { DAY, dayOf, dayTick, inOrder, plan, stamp, tickOf, timeOf, type Endpoint, type Stamp } from './gantt';
+import { offsetDay } from './queue';
+import { adjacent, advance, atPosition, combine, deadlinePosition, initialCalendar, position, scales, snap, timeline, togglePeriod, type Calendar, type Period, type Timeline } from './timeline';
 import { useUI } from './preferences';
-import EditorIcon from './EditorIcon';
+import type { TaskNode } from './tree';
 import './gantt.css';
 
-type Props = {
-  sources: QueueSource[];
-  unavailable: string[];
-  today: string;
-  onChange: (changes: QueueChanges) => boolean;
-  onReveal: (id: string, workspace?: string) => void;
-};
+const width = 72;
+const xAt = (axis: Timeline, tick: number) => position(axis, tick) * width;
+const contentWidth = (axis: Timeline) => axis.lower.length * width;
 
-export default function GanttChart({ sources, unavailable, today, onChange, onReveal }: Props) {
-  const { t, chinese } = useUI();
-  const projects = useMemo(() => ganttProjects(sources), [sources]);
-  const [initial] = useState(() => ganttAxis(projects));
-  const axis = ganttAxis(projects, initial);
-  const chart = useRef<HTMLElement>(null);
-  useEffect(() => { chart.current?.focus({ preventScroll: true }); }, []);
-  const dayAt = (i: number) => offsetDay(axis.start, i * axis.step);
-  const short = new Intl.DateTimeFormat(chinese ? 'zh-CN' : 'en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-  const weekday = new Intl.DateTimeFormat(chinese ? 'zh-CN' : 'en-US', { weekday: 'short', timeZone: 'UTC' });
-  const format = (day: string) => short.format(new Date(day));
-  const todayIndex = daysBetween(axis.start, today);
-  return <section ref={chart} tabIndex={-1} className="gantt" aria-label={t('Gantt chart')}>
-    <div className="gantt-heading">
-      <h2>{t('Gantt chart')}</h2>
-      {!!projects.length && <>
-        <span>{axis.start} – {offsetDay(axis.start, axis.days - 1)}</span>
-        <div className="gantt-key"><i />{t('Planned work')}<b />{t('Deadline')}</div>
-      </>}
-    </div>
-    {unavailable.length > 0 && <p role="alert">{t('Could not read {names}', { names: unavailable.join(', ') })}</p>}
-    {!projects.length ? <p className="empty">{t('Set a deadline in Deadlines to see a task here.')}</p> : <>
-      <p className="gantt-hint">{t('Drag the left handle to reschedule in Queue and the right handle to set an end date. The deadline stays fixed.')}</p>
-      <div className="gantt-scroll" tabIndex={0}>
-        <div className="gantt-grid" style={{ minWidth: 'calc(var(--labels) + ' + axis.count * 52 + 'px)' }}>
-          <div className="gantt-row gantt-head">
-            <strong>{t('Project')}</strong>
-            <div className="gantt-ticks">
-              {Array.from({ length: axis.count }, (_, i) => {
-                const day = dayAt(i);
-                const current = Math.floor(todayIndex / axis.step) === i;
-                return <time dateTime={day} key={day} className={current ? 'current' : ''}>
-                  {format(day)}<small>{axis.step === 1 ? current ? t('Today') : weekday.format(new Date(day)) : day.slice(0, 4)}</small>
-                </time>;
-              })}
-            </div>
-          </div>
-          {projects.map(({ root, source, rows }) => <div key={JSON.stringify([source.id, root.id])} className="gantt-project">
-            <h3>{source.name && <span>{source.name}</span>}{root.title || t('Untitled task')}</h3>
-            {rows.map(row => <PlanRow key={row.node.id} row={row} axis={axis} format={format} todayIndex={todayIndex}
-              reveal={() => onReveal(row.node.id, source.id)}
-              update={(side, day) => onChange(changePlan(sources, row, side, day))} />)}
-          </div>)}
-        </div>
-      </div>
-    </>}
-  </section>;
+export function useTimeline(today: string, enabled: boolean) {
+  const [calendar, setCalendar] = useState(() => initialCalendar(today));
+  const axis = useMemo(() => timeline(calendar), [calendar]);
+  const header = useRef<HTMLDivElement>(null);
+  const viewport = useRef<HTMLDivElement>(null);
+  const focus = useRef<{ tick: number; offset: number } | null>(null);
+  function change(next: Calendar, tick = next.anchor, keep = false) {
+    const offset = keep ? xAt(axis, tick) - (header.current?.scrollLeft ?? 0) : width;
+    focus.current = { tick, offset };
+    setCalendar(next);
+  }
+  useLayoutEffect(() => {
+    const strip = header.current, root = viewport.current;
+    if (!enabled || !strip || !root) return;
+    const anchor = focus.current ?? { tick: calendar.anchor, offset: width };
+    strip.scrollLeft = xAt(axis, anchor.tick) - Math.max(0, anchor.offset);
+    const sync = () => {
+      root.style.setProperty('--pan', -strip.scrollLeft + 'px');
+      focus.current = { tick: atPosition(axis, strip.scrollLeft / width), offset: 0 };
+    };
+    const wheel = (event: WheelEvent) => {
+      if (!event.shiftKey && !event.deltaX) return;
+      const target = event.target as HTMLElement;
+      if (!target.closest('.gantt-track, .time-header')) return;
+      event.preventDefault();
+      const delta = event.deltaX || event.deltaY;
+      const factor = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? strip.clientWidth : 1;
+      strip.scrollLeft += delta * factor * (target.closest('.time-upper') ? 4 : 1);
+      sync();
+    };
+    sync();
+    strip.addEventListener('scroll', sync);
+    root.addEventListener('wheel', wheel, { passive: false });
+    return () => {
+      strip.removeEventListener('scroll', sync);
+      root.removeEventListener('wheel', wheel);
+    };
+  }, [axis, enabled, calendar]);
+  return { calendar, axis, header, viewport, change };
 }
 
-type RowProps = {
-  row: Plan;
-  axis: ReturnType<typeof ganttAxis>;
-  format: (day: string) => string;
-  todayIndex: number;
-  reveal: () => void;
-  update: (side: Endpoint, day?: string) => void;
-};
-
-function PlanRow({ row, axis, format, todayIndex, reveal, update }: RowProps) {
-  const { t } = useUI();
-  const title = row.node.title || t('Untitled task');
-  const [field, setField] = useState<{ row: Plan; side: Endpoint }>();
-  const editing = field?.row === row ? field.side : undefined;
-  const drag = useRef<{ row: Plan; side: Endpoint; origin: number; unit: number; id: number } | null>(null);
-  const [preview, setPreview] = useState<{ side: Endpoint; day: string }>();
-  const track = useRef<HTMLDivElement>(null);
-  function cancel() {
-    drag.current = null;
-    setPreview(undefined);
+export function GanttHeader({ view, today }: { view: ReturnType<typeof useTimeline>; today: string }) {
+  const { t, chinese } = useUI();
+  const { calendar, axis, header, change } = view;
+  const { scale, expanded } = calendar;
+  const gesture = useRef<{ period: Period; x: number; y: number; moved: boolean; timer?: number } | null>(null);
+  const [over, setOver] = useState<Period>();
+  const skip = useRef(false);
+  const format = new Intl.DateTimeFormat(chinese ? 'zh-CN' : 'en-US', { timeZone: 'UTC', day: 'numeric', month: 'short' });
+  const short = (tick: number) => format.format(new Date(tick * 900000));
+  function label(p: Period): string {
+    const date = dayOf(p.start);
+    if (p.combined) return p.scale === 'Hour' || p.scale === 'Quarter hour'
+      ? timeOf(p.start) + '–' + timeOf(p.end) : short(p.start) + '–' + short(p.end - 1);
+    switch (p.scale) {
+      case 'Year': return date.slice(0, 4);
+      case 'Month': return date.slice(0, 7);
+      case 'Week': return short(p.start) + '–' + short(p.end - 1);
+      case 'Day': return short(p.start);
+      default: return timeOf(p.start);
+    }
   }
-  const start = preview?.side === 'start' ? preview.day : row.start;
-  const end = preview?.side === 'end' ? preview.day : row.end;
-  const overdue = (end ?? '') > row.due || (start ?? '') > row.due;
-  const reversed = start && end && end < start;
-  const percent = (n: number) => n / axis.days * 100 + '%';
-  const index = (day: string) => daysBetween(axis.start, day);
-  // Missing endpoints have hollow grips. A placeholder never writes a date.
-  const anchor = (side: Endpoint) => row[side] ?? row.start ?? row.end ?? row.due;
-  const left = start ?? end ?? row.due;
-  const right = end ?? start ?? row.due;
-  const label = (side: Endpoint) => t(side === 'start' ? 'Queue start for {title}' : 'Planned end for {title}', { title });
-  function moved(event: PointerEvent) {
-    if (!drag.current || drag.current.row !== row || drag.current.id !== event.pointerId) return;
-    const { origin, unit, side } = drag.current;
-    const day = offsetDay(anchor(side), Math.round((event.clientX - origin) / unit));
-    if (side === 'start' && row.end && day > row.end) return row.end;
-    if (side === 'end' && row.start && day < row.start) return row.start;
-    return day;
+  function zoom(level: number, tick: number) {
+    change({ scale: level, anchor: tick, expanded: [], combined: [] });
   }
-  function handle(side: Endpoint) {
-    const value = side === 'start' ? start : end;
-    return <button className={'gantt-grip ' + side + (value ? ' set' : '')}
-      aria-label={label(side)} title={label(side) + (value ? ' · ' + value : '')}
-      style={{ left: percent(index(side === 'start' ? left : right) + (side === 'end' ? 1 : 0)) }}
+  function toggle(p: Period) {
+    change(togglePeriod(calendar, p), p.start, true);
+  }
+  function reset() {
+    clearTimeout(gesture.current?.timer);
+    gesture.current = null; setOver(undefined);
+  }
+  useEffect(() => () => clearTimeout(gesture.current?.timer), []);
+  function destination(event: PointerEvent, upper: boolean) {
+    const el = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-period]');
+    if (!el || !!el.closest('.time-upper') !== upper) return;
+    const p = (upper ? axis.upper : axis.lower)[Number(el.dataset.period)];
+    if (p && gesture.current && adjacent(gesture.current.period, p)) return p;
+  }
+  function cell(p: Period, i: number, upper: boolean) {
+    const text = label(p);
+    const compact = !upper && (p.combined || p.scale === 'Week') && p.scale !== 'Hour' && p.scale !== 'Quarter hour';
+    const canToggle = p.combined || (upper ? scale > 0 : p.scale !== 'Quarter hour');
+    const action = p.combined ? 'Separate' : upper ? 'Coarser scale' : 'Expand';
+    const hint = t(p.scale) + ' · ' + (p.scale === 'Hour' || p.scale === 'Quarter hour' ? dayOf(p.start) + ' ' : '') + text + (canToggle ? ' · ' + t(action) : '');
+    const active = p.start <= dayTick(today) && p.end > dayTick(today);
+    const activate = () => {
+      if (upper && !p.combined && scale > 0) zoom(scale - 1, p.start);
+      else if (canToggle) toggle(p);
+    };
+    return <button key={p.start} data-period={i} data-scale={p.scale} data-date={dayOf(p.start)}
+      data-combined={p.combined} title={hint} aria-label={hint}
+      className={'period' + (active ? ' today' : '') + (over === p ? ' joining' : '')}
+      style={{ width: upper ? xAt(axis, p.end) - xAt(axis, p.start) : width }}
       onPointerDown={event => {
-        if (!event.isPrimary || event.button !== 0) return;
-        event.currentTarget.setPointerCapture(event.pointerId);
-        event.currentTarget.focus({ preventScroll: true });
-        drag.current = { row, side, origin: event.clientX, unit: track.current!.getBoundingClientRect().width / axis.days, id: event.pointerId };
+        if (event.button !== 0 || event.isPrimary === false) return;
+        skip.current = false;
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+        const timer = p.scale === 'Hour' ? window.setTimeout(() => {
+          skip.current = true; reset(); activate();
+        }, 450) : undefined;
+        gesture.current = { period: p, x: event.clientX, y: event.clientY, moved: false, timer };
       }}
       onPointerMove={event => {
-        const day = moved(event);
-        if (day && preview?.day !== day) setPreview({ side, day });
+        const g = gesture.current;
+        if (!g || Math.hypot(event.clientX - g.x, event.clientY - g.y) < 5) return;
+        clearTimeout(g.timer);
+        skip.current = true; g.moved = true; setOver(destination(event, upper));
       }}
       onPointerUp={event => {
-        const day = moved(event);
-        if (day && drag.current) {
-          if (Math.abs(event.clientX - drag.current.origin) >= 3) update(side, day);
-          else setField({ row, side });
+        if (gesture.current?.moved) {
+          const dest = destination(event, upper);
+          if (dest) change(combine(calendar, p, dest), Math.min(p.start, dest.start), true);
+        }
+        reset();
+      }}
+      onPointerCancel={reset} onLostPointerCapture={reset}
+      onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); reset(); } }}
+      onClick={event => { if (!event.detail || !skip.current) activate(); }}>
+      <span className={'task-anchor parent' + (canToggle && (!upper || p.combined) ? ' folded' : '')} />
+      <span>{compact ? dayOf(p.start).slice(-2) + '–' + dayOf(p.end - 1).slice(-2) : text}</span>
+    </button>;
+  }
+  const anchor = dayOf(calendar.anchor);
+  const previous = axis.start;
+  const next = advance(axis.start, scales[scale], 2);
+  function jump(date: string) { if (stamp(date)) change({ ...calendar, anchor: dayTick(date) }); }
+  return <div className="gantt-heading" role="group" aria-label={t('Gantt chart')}>
+    <div className="time-controls">
+      <div>
+        <button title={t('Previous period')} aria-label={t('Previous period')} onClick={() => jump(dayOf(previous))}>‹</button>
+        <input type="date" aria-label={t('Jump to date')} value={anchor} min="0001-01-01" max="9999-12-31" onChange={e => jump(e.target.value)} />
+        <button title={t('Next period')} aria-label={t('Next period')} onClick={() => jump(dayOf(next))}>›</button>
+        <button onClick={() => jump(today)}>{t('Today')}</button>
+      </div>
+      <div>
+        <button disabled={!scale} title={t('Coarser scale')} aria-label={t('Coarser scale')} onClick={() => zoom(scale - 1, calendar.anchor)}>−</button>
+        <strong>{t(scales[scale])} / {t(scales[scale + 1])}</strong>
+        <button disabled={scale === 2} title={t('Finer scale')} aria-label={t('Finer scale')} onClick={() => zoom(scale + 1, calendar.anchor)}>+</button>
+      </div>
+    </div>
+    <div className="time-header" ref={header}>
+      <div className="time-upper">{axis.upper.map((p, i) => cell(p, i, true))}</div>
+      <div className="time-lower">{axis.lower.map((p, i) => cell(p, i, false))}</div>
+    </div>
+    {!!expanded.length && <div className="time-expanded">{expanded.map(p =>
+      <button key={p.scale + p.start} onClick={() => toggle(p)} title={t('Collapse')}>
+        <span className="task-anchor parent" />{p.scale === 'Hour' && short(p.start) + ' '}{label(p)} ×
+      </button>)}</div>}
+  </div>;
+}
+
+type TrackProps = {
+  node: TaskNode;
+  axis: Timeline;
+  today: string;
+  update: (side: Endpoint, value?: Stamp) => void;
+};
+
+export function GanttTrack({ node, axis, today, update }: TrackProps) {
+  const { t } = useUI();
+  const title = node.title || t('Untitled task');
+  const original = plan(node);
+  const [preview, setPreview] = useState<{ side: Endpoint; value: Stamp }>();
+  const [field, setField] = useState<{ side: Endpoint; x: number; y: number; value: Stamp }>();
+  const drag = useRef<{ side: Endpoint; origin: number; tick: number; id: number } | null>(null);
+  const start = preview?.side === 'start' ? preview.value : original.start;
+  const end = preview?.side === 'end' ? preview.value : original.end;
+  const due = original.due;
+  const date = start?.date ?? end?.date ?? due;
+  const startTick = start && tickOf(start, 'start');
+  const endTick = end && tickOf(end, 'end');
+  const dueTick = due ? dayTick(due) + DAY : undefined;
+  const left = startTick ?? (endTick !== undefined ? endTick - (end?.time ? 0 : DAY) : date ? dayTick(date) : undefined);
+  const right = endTick ?? (left !== undefined ? left + (start?.time ? 0 : DAY) : undefined);
+  const show = (tick: number) => tick >= axis.start && tick <= axis.end;
+  const line = start && end && inOrder(start, end) && left !== undefined && right !== undefined && left < axis.end && right > axis.start;
+  const label = (side: Endpoint) => t(side === 'start' ? 'Queue start for {title}' : 'Planned end for {title}', { title });
+  const read = (value: Stamp) => value.date + (value.time ? ' ' + value.time : '');
+  const x = (tick: number) => xAt(axis, tick);
+  const begin = typeof left === 'number' ? x(left) : 0;
+  const finish = right === undefined ? 0 : x(right);
+  const duePosition = dueTick === undefined ? undefined : deadlinePosition(axis, dueTick);
+  const dueX = duePosition === undefined ? undefined : duePosition * width;
+  // Timed grips sit on their instant. Untimed grips sit just inside the
+  // calendar day. Separate nearby handles without changing their drag origin.
+  let gripStart = begin + (start?.time ? 0 : 13);
+  let gripEnd = finish - (end?.time ? 0 : 13);
+  if (gripEnd - gripStart < 26 && finish >= begin) {
+    const center = (begin + finish) / 2;
+    gripStart = center - 13;
+    gripEnd = center + 13;
+  }
+  if (dueX !== undefined) {
+    if (Math.abs(gripStart - dueX) < 12) gripStart = dueX - 13;
+    if (Math.abs(gripEnd - dueX) < 12) gripEnd = dueX + 13;
+  }
+  if (gripStart < 12) gripStart = 12;
+  if (gripEnd > contentWidth(axis) - 12) gripEnd = contentWidth(axis) - 12;
+  const barStart = left !== undefined && left < axis.start ? 0 : gripStart;
+  const barEnd = right !== undefined && right > axis.end ? contentWidth(axis) : gripEnd;
+  function cancel() { drag.current = null; setPreview(undefined); }
+  function edit(side: Endpoint, rect: DOMRect, date: string) {
+    setField({ side, x: rect.left, y: rect.bottom + 3, value: original[side] ?? { date } });
+  }
+  function moved(event: PointerEvent) {
+    const d = drag.current;
+    if (!d || d.id !== event.pointerId) return;
+    const target = (x(d.tick) + event.clientX - d.origin) / width;
+    return snap(axis, target, d.side, original[d.side]);
+  }
+  function valid(side: Endpoint, value: Stamp) {
+    return side === 'start' ? inOrder(value, original.end) : inOrder(original.start, value);
+  }
+  function grip(side: Endpoint, tick: number, pos: number) {
+    if (!show(tick)) return null;
+    const value = original[side];
+    const fallback = value ?? { date: date! };
+    return <button className={'drag-handle gantt-grip ' + side + (value ? ' set' : '')}
+      aria-label={label(side)} title={label(side) + (value ? ' · ' + read(value) : '')} style={{ left: pos }}
+      onFocus={event => {
+        const header = event.currentTarget.closest('.tree-scroll')?.querySelector<HTMLElement>('.time-header');
+        if (!header || drag.current) return;
+        if (pos < header.scrollLeft + 12 || pos > header.scrollLeft + header.clientWidth - 12) {
+          header.scrollLeft = pos - header.clientWidth / 2;
+        }
+      }}
+      onPointerDown={event => {
+        if (event.button !== 0 || event.isPrimary === false) return;
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+        event.currentTarget.focus({ preventScroll: true });
+        drag.current = { side, origin: event.clientX, tick, id: event.pointerId };
+      }}
+      onPointerMove={event => {
+        const next = moved(event);
+        if (next && valid(side, next)) setPreview({ side, value: next });
+      }}
+      onPointerUp={event => {
+        const next = moved(event);
+        if (next && drag.current) {
+          if (Math.abs(event.clientX - drag.current.origin) < 3) edit(side, event.currentTarget.getBoundingClientRect(), fallback.date);
+          else if (valid(side, next)) update(side, next);
         }
         cancel();
       }}
-      onPointerCancel={cancel}
-      onLostPointerCapture={cancel}
+      onLostPointerCapture={cancel} onPointerCancel={cancel}
       onKeyDown={event => {
         if (event.key === 'Escape' && drag.current) { event.stopPropagation(); cancel(); }
         if (event.key === 'Delete' || event.key === 'Backspace') { event.preventDefault(); update(side); }
         if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
           event.preventDefault();
-          update(side, offsetDay(anchor(side), event.key === 'ArrowLeft' ? -1 : 1));
+          const by = event.key === 'ArrowLeft' ? -1 : 1;
+          const tick = tickOf(fallback, side) + by;
+          update(side, event.shiftKey ? { date: dayOf(tick), time: timeOf(tick) }
+            : { ...fallback, date: offsetDay(fallback.date, by) });
         }
       }}
-      onClick={event => { if (!event.detail) setField({ row, side }); }} />;
+      onClick={event => { if (!event.detail) edit(side, event.currentTarget.getBoundingClientRect(), fallback.date); }}>
+      <span className={'task-anchor parent' + (value ? ' folded' : '')} />
+    </button>;
   }
-  function dateButton(side: Endpoint, value?: string) {
-    return <button title={label(side)} onClick={() => setField({ row, side })}>{value ? format(value) : t(side === 'start' ? 'Start' : 'End')}</button>;
-  }
-  return <div className={'gantt-row gantt-item' + (row.node.done ? ' completed' : '')}>
-    <div className="gantt-label">
-      <button className="gantt-title" onClick={reveal} title={title} aria-label={t('Show {title} in task tree', { title })}>{title}</button>
-      <div className="gantt-dates">
-        {editing ?
-          <input type="date" autoFocus aria-label={label(editing)} defaultValue={row[editing]}
-            min={editing === 'end' && row.start ? row.start : '0001-01-01'}
-            max={editing === 'start' && row.end ? row.end : '9999-12-31'}
-            onKeyDown={event => {
-              if (event.key === 'Escape') { event.stopPropagation(); setField(undefined); }
-              if (event.key === 'Enter') event.currentTarget.blur();
-            }}
-            onBlur={event => {
-              if (event.target.validity.valid) update(editing, event.target.value || undefined);
-              setField(undefined);
-            }} />
-        : <>{dateButton('start', start)}<span>→</span>{dateButton('end', end)}</>}
-        <time dateTime={row.due} title={t('Due {day}', { day: row.due })} className={overdue ? 'late' : ''}>
-          <EditorIcon name="flag" />{format(row.due)}
-        </time>
+  const late = dueTick !== undefined && ((startTick !== undefined && startTick >= dueTick) || (endTick !== undefined && endTick > dueTick));
+  const conflict = !inOrder(start, end);
+  const details = [start && label('start') + ' · ' + read(start), end && label('end') + ' · ' + read(end),
+    due && t('Due {day}', { day: due }), conflict && t('End precedes start')].filter(Boolean).join(' · ');
+  return <div className="gantt-track" data-track={node.id} title={details}>
+    <div className="gantt-lane" style={{ width: contentWidth(axis) }}>
+      {axis.lower.map((p, i) => {
+        const center = width * (i + .5);
+        if ((line && barStart <= center && center <= barEnd) ||
+            (date && (Math.abs(gripStart - center) < 13 || Math.abs(gripEnd - center) < 13)) ||
+            (duePosition !== undefined && Math.floor(duePosition) === i)) return null;
+        return <i className="gantt-dot" key={p.start} style={{ left: center }} />;
+      })}
+      {line && finish > begin && <div className="gantt-bar" style={{ left: barStart, width: barEnd - barStart }} />}
+      {dueX !== undefined && <div className={'gantt-deadline' + (late ? ' late' : '')}
+        title={t('Due {day}', { day: due! })} style={{ left: dueX }} />}
+      {typeof left === 'number' && right !== undefined && <>
+        {grip('start', left, gripStart)}{grip('end', right, gripEnd)}
+      </>}
+      {preview && <output style={{ left: preview.side === 'start' ? gripStart : gripEnd }}>{read(preview.value)}</output>}
+    </div>
+    <button className={'gantt-add' + (conflict ? ' danger' : '')} title={t('Edit dates for {title}', { title })}
+      aria-label={t('Edit dates for {title}', { title })} onClick={event => {
+        const side = start && !end ? 'end' : 'start';
+        edit(side, event.currentTarget.getBoundingClientRect(), date ?? today);
+      }}>{conflict ? '!' : date ? '…' : '+'}</button>
+    {field && createPortal(<form className="gantt-field" role="dialog" aria-label={title}
+      style={{ left: Math.max(6, Math.min(field.x, innerWidth - 298)), top: Math.max(6, Math.min(field.y, innerHeight - 192)) }}
+      onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setField(undefined); }}
+      onKeyDown={event => { event.stopPropagation(); if (event.key === 'Escape') setField(undefined); }}
+      onSubmit={event => { event.preventDefault(); update(field.side, field.value); setField(undefined); }}>
+      <div>{(['start', 'end'] as const).map(side =>
+        <button type="button" key={side} aria-pressed={field.side === side}
+          onClick={() => setField({ ...field, side, value: original[side] ?? { date: field.value.date } })}>{t(side === 'start' ? 'Start' : 'End')}</button>)}</div>
+      <div>
+        <input type="date" autoFocus required min="0001-01-01" max="9999-12-31" aria-label={label(field.side)} value={field.value.date}
+          onChange={event => setField({ ...field, value: { ...field.value, date: event.target.value } })} />
+        <input type="time" step="900" aria-label={t('Time')} value={field.value.time ?? ''}
+          onChange={event => setField({ ...field, value: { ...field.value, time: event.target.value || undefined } })} />
       </div>
-      {reversed && <small className="danger">{t('End precedes start')}</small>}
-    </div>
-    <div ref={track} className={'gantt-track' + (axis.step > 1 ? ' compact' : '')} style={{ backgroundSize: 100 / axis.count + '% 100%' }}>
-      {todayIndex >= 0 && todayIndex < axis.days && <div className="gantt-today" style={{ left: percent(todayIndex), width: percent(1) }} />}
-      {!reversed && <div className={start && end ? 'gantt-bar' : 'gantt-bar tentative'}
-        style={{ left: percent(index(left)), width: percent(daysBetween(left, right) + 1) }} />}
-      <div className={'gantt-deadline' + (overdue ? ' late' : '')} title={t('Due {day}', { day: row.due })}
-        style={{ left: percent(index(row.due) + 1) }} />
-      {handle('start')}{handle('end')}
-      {preview && <output style={{ left: percent(index(preview.day) + .5) }}>{preview.day}</output>}
-    </div>
+      {!valid(field.side, field.value) && <span className="danger">{t('End precedes start')}</span>}
+      <div>
+        <button type="button" disabled={!original[field.side]} onClick={() => { update(field.side); setField(undefined); }}>{t('Clear')}</button>
+        <button type="button" onClick={() => setField(undefined)}>{t('Cancel')}</button>
+        <button className="primary" disabled={!valid(field.side, field.value)}>{t('Save')}</button>
+      </div>
+    </form>, document.body)}
   </div>;
 }

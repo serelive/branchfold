@@ -106,6 +106,7 @@ export function placeInQueue(entries: QueueEntry[], siblings: QueueEntry[], targ
     } else {
       delete fields[keys.date];
       delete fields[keys.order];
+      if (kind === "schedule") delete fields.queueTime;
     }
     changes.set(source, updateNode(changes.get(source) ?? source.forest, node.id, current => {
       const { metadata, ...rest } = current;

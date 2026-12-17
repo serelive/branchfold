@@ -14,12 +14,13 @@ import WorkspaceSwitcher from './WorkspaceSwitcher';
 import NodeControl from './NodeControl';
 import { deleteCell, expandToFirstUnchecked, completedBranches, entryFolds, filterOutline, type Visibility } from './outlineOperations';
 import { appendForest, decodeMarkdown, exportMarkdown } from './markdown';
-import type { ReactNode, RefObject } from 'react';
+import type { CSSProperties, ReactNode, RefObject } from 'react';
 import { PreferencesProvider, useUI, type DeadlineDisplay } from './preferences';
 import EditorIcon from './EditorIcon';
 import ShortcutGuide from './ShortcutGuide';
 import SettingsPanel from './SettingsPanel';
-import GanttChart from './GanttChart';
+import { GanttHeader, GanttTrack, useTimeline } from './GanttChart';
+import { changePlan } from './gantt';
 import GoalMap from './GoalMap';
 import { browserExport, exportNodes, previewRestore, readBackupFile } from './backup';
 import type { Graph } from './goals';
@@ -57,6 +58,8 @@ type AppProps = {
   };
 };
 type QueueProps = {
+  gantt: boolean;
+  setGantt: (enabled: boolean) => void;
   panel: QueueKind | null;
   setPanel: (panel: QueueKind | null) => void;
   queueView: RefObject<QueueView>;
@@ -76,7 +79,8 @@ export default function App(props: AppProps = {}) {
   const [panel, setPanel] = useState<QueueKind | null>(null);
   const queueView = useRef({ start: localDay(), scroll: 0 });
   const deadlineView = useRef({ start: localDay(), scroll: 0 });
-  const queue = { panel, setPanel, queueView: panel === 'deadlines' ? deadlineView : queueView };
+  const [gantt, setGantt] = useState(false);
+  const queue = { gantt, setGantt, panel, setPanel, queueView: panel === 'deadlines' ? deadlineView : queueView };
   return <PreferencesProvider>{props.document ? <Editor {...props} {...queue} /> : <BrowserEditor {...queue} />}</PreferencesProvider>;
 }
 
@@ -125,7 +129,7 @@ function BrowserEditor(queue: QueueProps) {
   return <Editor key={generation + ':' + active} {...queue} space={{ index, restored, sessions: sessions.current, tabScroll, lastClick, reveal, setReveal, update }} />;
 }
 
-function Editor({ document: host, space, panel, setPanel, queueView }: AppProps & QueueProps & { space?: BrowserSpace }) {
+function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queueView }: AppProps & QueueProps & { space?: BrowserSpace }) {
   const { t, filters, setFilter, deadlineDisplay, setDeadlineDisplay } = useUI();
   const [today, setToday] = useState(() => localDay());
   useEffect(() => {
@@ -188,9 +192,8 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
   const foldedDays = folds[kind];
   const [revision, refreshQueue] = useState(0);
   const [fullPage, setFullPage] = useState(false);
-  const [page, setPage] = useState<'goals' | 'gantt' | null>(null);
-  const goalsOpen = page === 'goals';
-  const queue = useQueue(!!panel || !!page, forest, space?.index, revision, kind);
+  const [goalsOpen, setGoalsOpen] = useState(false);
+  const queue = useQueue(!!panel || goalsOpen || gantt, forest, space?.index, revision, kind);
   const [dropSpace, setDropSpace] = useState<string | null>(null);
   const [transfer, setTransfer] = useState<{ destination?: string; error?: string } | null>(null);
   const [drop, setDrop] = useState<Drop | null>(null);
@@ -230,6 +233,7 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
   const deadlineAboveScope = scopePath.slice(0, -1).reduce<string | undefined>(
     (earliest, node) => earliestDeadline(earliest, dateFor(node, 'deadlines')), undefined);
   const shown = scope ? [scope] : displayForest;
+  const timeline = useTimeline(today, gantt && !goalsOpen && !!shown.length);
   const selectedPath = new Set(selectedId ? nodePath(shown, selectedId).map(node => node.id) : []);
   const visible = visibleNodes(shown, collapsed);
   const dragged = draggedId ? findNode(forest, draggedId) : undefined;
@@ -277,6 +281,7 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
         const strip = hit?.closest('.space-strip');
         const queue = hit?.closest<HTMLElement>('.queue-days');
         const tabs = strip?.querySelector<HTMLElement>('.space-tabs');
+        const tree = hit?.closest<HTMLElement>('.with-gantt .tree-scroll');
         const dock = hit?.closest('.drag-actions');
         if (dock) {
           const tools = hit?.closest<HTMLElement>('.drag-tools');
@@ -286,6 +291,12 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
               tools.scrollLeft += x < left + 20 ? -4 : 4;
               previewDrop(x, y);
             }
+          }
+        } else if (tree) {
+          const bounds = tree.getBoundingClientRect();
+          if (y < bounds.top + 110 || y > bounds.bottom - 28) {
+            tree.scrollTop += y < bounds.top + 110 ? -5 : 5;
+            previewDrop(x, y);
           }
         } else if (queue) {
           const { top, bottom } = queue.getBoundingClientRect();
@@ -575,7 +586,7 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
   }
   // Firefox can dispatch clipboard events on the body or the last selection container.
   useEffect(() => {
-    if (page || fullPage) return;
+    if (goalsOpen || fullPage) return;
     const copy = (event: ClipboardEvent) => clipboard(event, 'copy');
     const cut = (event: ClipboardEvent) => clipboard(event, 'cut');
     const paste = (event: ClipboardEvent) => clipboard(event, 'paste');
@@ -590,7 +601,7 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
   });
   function inEditor(target: Element) {
     return (editor.current?.contains(target) || !!target.closest('.toolbar'))
-      && !target.closest('input, textarea, select, [contenteditable="true"], .settings-panel');
+      && !target.closest('input, textarea, select, [contenteditable="true"], .settings-panel, .gantt-track, .gantt-heading');
   }
   function clipboard(event: ClipboardEvent, operation: 'copy' | 'cut' | 'paste') {
     const origin = event.target as HTMLElement | null;
@@ -641,13 +652,6 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
   }
   function keyboard(event: KeyboardEvent) {
     if (host && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') { event.preventDefault(); if (!composing.current) host.onSave(); return; }
-    if (page === 'gantt') {
-      if (event.key === 'Escape') { event.preventDefault(); closePage(); }
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z' && !(event.target instanceof HTMLInputElement)) {
-        event.preventDefault(); restore(event.shiftKey ? 'redo' : 'undo');
-      }
-      return;
-    }
     if (goalsOpen) return;
     if (pointer.current?.active) {
       if (event.key === 'Escape') { event.preventDefault(); endDrag(); }
@@ -675,7 +679,7 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
       }
     }
     if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'z') {
-      if ((inEditor(target) || target.closest('.time-queue button')) && !annotation) {
+      if ((inEditor(target) || target.closest('.time-queue button, .gantt-grip')) && !annotation) {
         event.preventDefault(); restore(event.shiftKey ? 'redo' : 'undo');
       }
       return; // Text controls retain native undo.
@@ -887,7 +891,7 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
       const closed = collapsed.has(node.id);
       const preview = drop?.id === node.id ? `drop-${drop.position}` : '';
       const pathClass = selectedPath.has(node.id) ? `on-path ${node.id !== selectedId ? 'path-ancestor' : ''}` : '';
-      return <li key={node.id} role="none" className={`branch ${preview} ${pathClass} ${level > 1 && index < pathIndex ? 'before-path' : ''}`}>
+      return <li key={node.id} role="none" style={gantt ? { '--inset': `calc(${level - 1} * var(--indent))` } as CSSProperties : undefined} className={`branch ${preview} ${pathClass} ${level > 1 && index < pathIndex ? 'before-path' : ''}`}>
         <span className="tree-stem" aria-hidden="true" />
         <span className="tree-junction" aria-hidden="true" />
         <div className="row-shell">
@@ -932,6 +936,12 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
             <EditorIcon name="flag" />{days !== undefined && countdown(days)}
           </span>}
         </div>
+        {gantt && <GanttTrack node={node} axis={timeline.axis} today={today}
+          update={(side, value) => {
+            const source = queue.active;
+            const original = findNode(source.forest, node.id);
+            if (original) applyQueueChanges(changePlan(queue.sources, { source, node: original }, side, value));
+          }} />}
         </div>
         {node.children.length > 0 && !closed && renderNodes(node.children, level + 1, earliest)}
         <div className="drop-tail" data-tail-id={node.id} aria-hidden="true" />
@@ -939,6 +949,9 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
     })}</ul>;
   }
 
+  function depth(nodes: Forest): number {
+    return nodes.reduce((level, node) => Math.max(level, collapsed.has(node.id) ? 1 : depth(node.children) + 1), 0);
+  }
   const annotatedNode = annotation && findNode(forest, annotation.id);
   const destination = space?.index.spaces.find(item => item.id === transfer?.destination);
   const dropName = space?.index.spaces.find(item => item.id === dropSpace)?.name ?? t('New workspace');
@@ -946,17 +959,17 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
     ? t('Move {count} selected tasks to {name}', { count: selectedIds.size, name: dropName })
     : t('Move to {name}', { name: dropName });
   function closePage() {
-    setPage(null); setFullPage(false);
+    setGoalsOpen(false); setFullPage(false);
     setFocusRequest({ id: selectedId ?? '', edit: false });
   }
-  function openPage(name: 'goals' | 'gantt') {
-    setPage(name); setAnnotation(null); setEditingId(null);
+  function openGoals() {
+    setGoalsOpen(true); setAnnotation(null); setEditingId(null);
   }
   function revealFromPage(id: string, workspace?: string) {
-    setPage(null); revealTask(id, workspace);
+    setGoalsOpen(false); revealTask(id, workspace);
   }
-  const showTree = !page && !fullPage;
-  return <main className={`outline-editor${page ? ' with-map' : fullPage ? ' queue-page' : panel ? ' with-queue' : ''}`} onKeyDown={keyboard}>
+  const showTree = !goalsOpen && !fullPage;
+  return <main className={`outline-editor${goalsOpen ? ' with-map' : gantt ? ' with-gantt' : fullPage ? ' queue-page' : panel ? ' with-queue' : ''}`} onKeyDown={keyboard}>
     <header>
       <h1 className="brand"><EditorIcon name="branch" />{t("Branchfold")}</h1>
       {!initial.error && <div className="toolbar">
@@ -969,18 +982,18 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
         </button>
         </>}
         <button className="goals-trigger" aria-label={t(showTree ? 'Goals' : 'Task tree')} title={t(showTree ? 'Long-term goals' : 'Task tree')}
-          onClick={() => showTree ? openPage('goals') : closePage()}>
+          onClick={() => showTree ? openGoals() : closePage()}>
           {showTree ? <><EditorIcon name="goals" /><span>{t('Goals')}</span></> : '← ' + t('Task tree')}
         </button>
         {showTree && <>
         <div className="queue-switch">
-          <button className="gantt-trigger" aria-label={t('Gantt')} title={t('Gantt chart')} onClick={() => openPage('gantt')}>
+          <button className="gantt-trigger" aria-label={t('Gantt')} title={t('Gantt chart')} aria-pressed={gantt} onClick={() => setGantt(!gantt)}>
             <EditorIcon name="gantt" /><span>{t('Gantt')}</span>
           </button>
-          <button className="queue-trigger" aria-label={t('Queue')} title={t('Time queue')} aria-pressed={panel === 'schedule'}
-            onClick={() => setPanel(panel === 'schedule' ? null : 'schedule')}><EditorIcon name="queue" /><span>{t('Queue')}</span></button>
-          <button className="deadline-trigger" aria-label={t('Deadlines')} title={t('Deadlines')} aria-pressed={panel === 'deadlines'}
-            onClick={() => setPanel(panel === 'deadlines' ? null : 'deadlines')}><EditorIcon name="flag" /><span>{t('Deadlines')}</span></button>
+          <button className="queue-trigger" aria-label={t('Queue')} title={t('Time queue')} aria-pressed={!gantt && panel === 'schedule'}
+            onClick={() => { setPanel(!gantt && panel === 'schedule' ? null : 'schedule'); setGantt(false); }}><EditorIcon name="queue" /><span>{t('Queue')}</span></button>
+          <button className="deadline-trigger" aria-label={t('Deadlines')} title={t('Deadlines')} aria-pressed={!gantt && panel === 'deadlines'}
+            onClick={() => { setPanel(!gantt && panel === 'deadlines' ? null : 'deadlines'); setGantt(false); }}><EditorIcon name="flag" /><span>{t('Deadlines')}</span></button>
         </div>
         <SettingsPanel tools={<ToolCatalogSettings names={toolOptions} manual={catalog.manual} onChange={setCatalog} />}>
           <input ref={markdownInput} type="file" hidden accept=".md,.markdown,text/markdown,text/plain" aria-label={t("Markdown import")} onChange={event => { const file = event.target.files?.[0]; if (file) void readBackup(file, 'md'); event.target.value = ''; }} />
@@ -1059,11 +1072,7 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
       onClose={closeAnnotation}
       onSave={tools => assignTools(annotation.id, tools)} />)}
     {host?.toolbar}
-    {page === 'gantt' ? <>
-      {transfer?.error && <p className="warning" role="alert">{t(transfer.error)}</p>}
-      {saveError && <p className="warning" role="alert">{t("Changes are only in memory: browser storage could not save them. Export JSON before leaving.")}</p>}
-      <GanttChart today={today} sources={queue.sources} unavailable={queue.unavailable} onChange={applyQueueChanges} onReveal={revealFromPage} />
-    </> : goalsOpen ? <GoalMap sources={queue.sources} unavailable={queue.unavailable}
+    {goalsOpen ? <GoalMap sources={queue.sources} unavailable={queue.unavailable}
       initial={host ? host.graph ?? { goals: [] } : undefined} onChange={host?.onGoals}
       onRenameProject={(project, title) => {
         const source = queue.sources.find(s => s.id === project.workspace);
@@ -1124,7 +1133,11 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
         </nav>}
         {movedId && findNode(forest, movedId) && <button className="goto" onClick={() => { setViewRootId(null); expandPath(forest, movedId); focus(movedId); setMovedId(null); }}>{t("Go to moved node")}</button>}
         {!!forest.length && !shown.length && <p className="hidden-projects">{t('All projects are hidden. Change Finished projects in Settings to show them.')}</p>}
-        {shown.length > 0 && <div className="tree-scroll">{renderNodes(shown, 1, deadlineAboveScope)}</div>}
+        {shown.length > 0 && <div className="tree-scroll" ref={timeline.viewport}
+          style={gantt ? { '--tree-width': (260 + depth(shown) * 23) * 2.5 + 'px' } as CSSProperties : undefined}>
+          {gantt && <GanttHeader view={timeline} today={today} />}
+          {renderNodes(shown, 1, deadlineAboveScope)}
+        </div>}
         <div className={forest.length ? 'add-task' : 'empty'}>
           {!forest.length && <>
             <svg className="empty-tree" viewBox="0 0 116 86" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -1149,7 +1162,7 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
             drop ? t('Drop {position} {title}', { position: t(drop.position), title: findNode(forest, drop.id)?.title || t('untitled task') }) :
             t('Drop to apply · Esc to cancel')} />}
       </section>
-      {panel && <TimeQueue key={panel} {...queue} view={queueView} drop={queueDrop} dragging={queueDrag}
+      {panel && !gantt && <TimeQueue key={panel} {...queue} view={queueView} drop={queueDrop} dragging={queueDrag}
         today={today} fullPage={fullPage} onResize={() => { setFullPage(!fullPage); setEditingId(null); setAnnotation(null); }}
         draggedTask={queueDrag?.node ?? dragged}
         foldedDays={foldedDays} onToggleDay={toggleDay}

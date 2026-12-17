@@ -92,9 +92,11 @@ The queue reflects edits, completion, moves and deletion from the source tree. A
 
 ## Gantt chart
 
-The [chart](../web/GanttChart.tsx) groups tasks with a valid explicit deadline by workspace and root, in outline order. Each row reads its start from Queue and its optional end from `plannedEndDate`. An unset handle sits on the other endpoint, or on the deadline if both dates are missing. Only a pair of ordered dates produces a solid bar. If a Queue edit moves the start past an existing end, the chart flags the conflict and preserves both dates.
+The [outline](../web/App.tsx) renders a [timeline track](../web/GanttChart.tsx) inside each visible task row. Both sides share row height, vertical scrolling, order and visibility. Horizontal scrolling in the time header shifts all tracks together.
 
-[Date edits](../web/gantt.ts) use the same workspace history as Queue. A drag previews locally and commits once on release. Start changes use Queue placement and ranking. End changes update only the selected task’s metadata. The time axis groups days into wider intervals for long ranges while positioning markers by calendar day.
+The [time axis](../web/timeline.ts) builds two header levels from the current date window, global scale, expanded periods and combined ranges. Each lower segment has a fixed display width. Marker placement and drag conversion use the same segment boundaries. A local calendar day contains 96 quarter-hour slots, including on daylight-saving transitions. View changes leave the task history untouched.
+
+[Schedule edits](../web/gantt.ts) preview during a drag and commit once on release. Changing the start day uses Queue placement and ranking. Changing only the time preserves the rank. The planned end and explicit deadline are independent. If a Queue edit puts the start after the end, the track flags the conflict and keeps both values.
 
 ## Suggested tools
 

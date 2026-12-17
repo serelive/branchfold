@@ -1,63 +1,64 @@
-import { dateFor, daysBetween, groupByDay, offsetDay, placeInQueue, queueDate, validDay, type QueueChanges, type QueueEntry, type QueueSource } from './queue';
-import { updateNode, visibleNodes, type TaskNode } from './tree';
+import { dateFor, groupByDay, placeInQueue, queueDate, validDay, type QueueChanges, type QueueEntry, type QueueSource } from './queue';
+import { updateNode, type TaskNode } from './tree';
 
+// Wall-clock coordinates, independent of UTC offset and daylight-saving changes.
+export const DAY = 96;
+export const dayTick = (date: string) => Date.parse(date) / 900000;
+export const firstTick = dayTick('0001-01-01');
+export const lastTick = dayTick('9999-12-31') + DAY;
+export function dayOf(tick: number) {
+  return new Date(Math.max(firstTick, Math.min(lastTick - 1, tick)) * 900000).toISOString().slice(0, 10);
+}
+export function timeOf(tick: number) {
+  return new Date(tick * 900000).toISOString().slice(11, 16);
+}
 export type Endpoint = 'start' | 'end';
-export type Plan = QueueEntry & { start?: string; end?: string; due: string };
-type Project = { source: QueueSource; root: TaskNode; rows: Plan[] };
+export type Stamp = { date: string; time?: string };
 
-export function ganttProjects(sources: QueueSource[]) {
-  const projects: Project[] = [];
-  for (const source of sources) for (const root of source.forest) {
-    const rows: Plan[] = [];
-    for (const node of visibleNodes([root], new Set())) {
-      const due = dateFor(node, 'deadlines');
-      if (!due) continue;
-      const end = node.metadata?.plannedEndDate;
-      rows.push({ node, source, due, start: queueDate(node), end: validDay(end) ? end : undefined });
-    }
-    if (rows.length) projects.push({ source, root, rows });
-  }
-  return projects;
+export function stamp(date: unknown, time?: unknown): Stamp | undefined {
+  if (!validDay(date)) return;
+  return typeof time === 'string' && /^([01]\d|2[0-3]):(00|15|30|45)$/.test(time) ? { date, time } : { date };
+}
+export function tickOf(value: Stamp, side: Endpoint) {
+  const minutes = value.time?.split(':').map(Number);
+  return dayTick(value.date) + (minutes ? minutes[0] * 4 + minutes[1] / 15 : side === 'end' ? DAY : 0);
+}
+export function plan(node: TaskNode) {
+  const fields = node.metadata;
+  return {
+    start: stamp(queueDate(node), fields?.queueTime),
+    end: stamp(fields?.plannedEndDate, fields?.plannedEndTime),
+    due: dateFor(node, 'deadlines'),
+  };
+}
+export function inOrder(start?: Stamp, end?: Stamp) {
+  return !start || !end || (start.date <= end.date && tickOf(start, 'start') <= tickOf(end, 'end'));
 }
 
-// Keep the calendar bounded even when imported plans span many years.
-type Axis = { start: string; days: number; step: number; count: number };
-
-export function ganttAxis(projects: Project[], initial?: Axis): Axis {
-  if (!projects.length) return { start: '0001-01-01', days: 0, step: 1, count: 0 };
-  let first = '9999-12-31', last = '0001-01-01';
-  for (const { rows } of projects) for (const row of rows) {
-    for (const day of [row.start, row.end, row.due]) {
-      if (day && day < first) first = day;
-      if (day && day > last) last = day;
+export function changePlan(sources: QueueSource[], entry: QueueEntry, side: Endpoint, value?: Stamp): QueueChanges {
+  const { source, node } = entry;
+  const previous = plan(node);
+  const next = { ...previous, [side]: value };
+  let changes: QueueChanges = new Map();
+  if (!sources.includes(source) || !inOrder(next.start, next.end)) return changes;
+  if (value && (!validDay(value.date) || stamp(value.date, value.time)?.time !== value.time)) return changes;
+  if (previous[side]?.date === value?.date && previous[side]?.time === value?.time) return changes;
+  if (side === 'start' && previous.start?.date !== value?.date) {
+    const siblings = value ? groupByDay(sources).get(value.date) ?? [] : [];
+    changes = placeInQueue([entry], siblings, value ? { day: value.date } : undefined);
+    if (!value) return changes;
+  }
+  changes.set(source, updateNode(changes.get(source) ?? source.forest, node.id, current => {
+    const { metadata, ...rest } = current;
+    const fields = { ...metadata };
+    if (side === 'end') {
+      if (value) fields.plannedEndDate = value.date;
+      else delete fields.plannedEndDate;
     }
-  }
-  // Resizing a bar inside the initial range keeps the day grid stationary.
-  if (initial && first >= initial.start && daysBetween(initial.start, last) < initial.days) return initial;
-  const start = offsetDay(first, -2);
-  const span = Math.max(14, daysBetween(start, last) + 3);
-  const step = Math.ceil(span / 60);
-  const count = Math.ceil(span / step);
-  const days = count * step;
-  const latestStart = offsetDay('9999-12-31', 1 - days);
-  return { start: start < latestStart ? start : latestStart, days, step, count };
-}
-
-export function changePlan(sources: QueueSource[], row: Plan, side: Endpoint, day?: string): QueueChanges {
-  const { node, source } = row;
-  const changes: QueueChanges = new Map();
-  if (!sources.includes(source) || !dateFor(node, 'deadlines') || row[side] === day || (day !== undefined && !validDay(day))) return changes;
-  if (side === 'start') {
-    if (day && row.end && day > row.end) return changes;
-    const siblings = day ? groupByDay(sources).get(day) ?? [] : [];
-    return placeInQueue([row], siblings, day ? { day } : undefined);
-  }
-  if (day && row.start && day < row.start) return changes;
-  changes.set(source, updateNode(source.forest, node.id, current => {
-    const metadata = { ...current.metadata };
-    if (day) metadata.plannedEndDate = day;
-    else delete metadata.plannedEndDate;
-    return { ...current, metadata };
+    const key = side === 'start' ? 'queueTime' : 'plannedEndTime';
+    if (value?.time) fields[key] = value.time;
+    else delete fields[key];
+    return Object.keys(fields).length ? { ...rest, metadata: fields } : rest;
   }));
   return changes;
 }

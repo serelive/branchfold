@@ -20,6 +20,7 @@
   --warning: #fff3da;
   --warning-border: #d6b675;
   --warning-text: #674c20;
+  --flag: #95713d;
   --shadow: 0 10px 32px #142e2414, 0 2px 6px #142e2408;
   font: 14px/1.45 Inter, ui-sans-serif, system-ui, sans-serif;
   color: var(--text);
@@ -47,6 +48,7 @@
   --warning: #44371e;
   --warning-border: #886d37;
   --warning-text: #f2d9a7;
+  --flag: #dfc18c;
   --shadow: 0 12px 40px #0004;
 }
 * { box-sizing: border-box; }
@@ -108,6 +110,7 @@ nav button[aria-current] { font-weight: 600; color: var(--text); }
 .task-deadline path { vector-effect: non-scaling-stroke; stroke-width: var(--leaf-stroke); }
 .deadline-setting { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 34px; }
 .deadline-setting select { padding: 4px 6px; max-width: 62%; }
+.task-deadline:not(.overdue) .editor-icon { color: var(--flag); }
 .task-deadline .editor-icon { width: 15px; height: 15px; }
 .hidden-projects { color: var(--muted); font-size: 13px; text-align: center; }
 .drag-handle { position: relative; z-index: 1; flex: 0 0 24px; width: 24px; height: 24px; margin-left: 6px; border: 0; padding: 0; background: transparent; display: grid; place-items: center; cursor: grab; touch-action: none; border-radius: 50%; transition: background-color 140ms ease; }

@@ -2,7 +2,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ganttAxis, ganttProjects } from '../web/gantt';
 import App from '../web/App';
 import { exportMarkdown, importMarkdown, treeSignature } from '../web/markdown';
 import { groupByDay, localDay, offsetDay, placeInQueue, queueDate, setQueueTag, validDay } from '../web/queue';
@@ -437,34 +436,40 @@ it.each(['Queue', 'Deadlines'])('expands %s, preserves folds, and returns to the
   expect(loadForest(localStorage)).toEqual([item]);
 });
 
-it('requires explicit deadlines and groups Gantt tasks by project even across duplicate workspace IDs', () => {
-  const project = { ...task('Talk', [scheduled('Slides'), task('Inherited only')]), metadata: { deadlineDate: day } };
+it('shares workspace rows, focus and folds with Gantt including undated tasks', () => {
+  const project = { ...task('Talk', [scheduled('Slides'), task('Undated')]), metadata: { deadlineDate: day } };
   const other = { ...task('Garden'), id: 'Talk', metadata: { deadlineDate: tomorrow } };
   openQueue([project, scheduled('Queue only')], [other]);
   fireEvent.click(button('Gantt'));
-  expect(Array.from(document.querySelectorAll('.gantt-project h3'), h => h.textContent)).toEqual(['ProjectsTalk', 'HomeGarden']);
-  expect(document.querySelectorAll('.gantt-title')).toHaveLength(2);
-  expect(document.querySelectorAll('.gantt-bar:not(.tentative)')).toHaveLength(0);
-  fireEvent.keyDown(button('Queue start for Garden'), { key: 'ArrowLeft' });
-  expect(loadForest(localStorage, 'other')[0].metadata).toEqual({ deadlineDate: tomorrow, queueDate: day, queueOrder: 1 });
-  expect(loadForest(localStorage)[0]).toEqual(project);
-  fireEvent.click(screen.getByText('Undo'));
+  fireEvent.change(screen.getByLabelText('Jump to date'), { target: { value: day } });
+  const rows = () => Array.from(document.querySelectorAll('.gantt-track'), row => row.getAttribute('data-track'));
+  expect(rows()).toEqual(['Talk', 'Slides', 'Undated', 'Queue only']);
+  expect(document.querySelectorAll('.gantt-deadline')).toHaveLength(1);
+  fireEvent.click(button('Node control Talk'));
+  expect(rows()).toEqual(['Talk', 'Queue only']);
+  fireEvent.click(button('Node control Talk'));
+  fireEvent.keyDown(screen.getByRole('treeitem', { name: 'Talk' }), { key: 'f' });
+  expect(rows()).toEqual(['Talk', 'Slides', 'Undated']);
+  fireEvent.click(button('Switch to Home'));
+  expect(rows()).toEqual(['Talk']);
+  expect(screen.getByDisplayValue('Garden')).toBeTruthy();
   expect(loadForest(localStorage, 'other')[0]).toEqual(other);
-  fireEvent.click(button('Show Garden in task tree'));
-  expect(screen.getByRole('treeitem', { selected: true }).getAttribute('aria-label')).toBe('Garden');
+  fireEvent.click(button('Gantt'));
+  expect(rows()).toEqual([]);
 });
 
 it('edits and clears a planned end while retaining the deadline, schedule, tool and unknown fields', () => {
   const item = { ...task('Talk'), tool: 'Notion', metadata: { queueDate: day, queueOrder: 7, deadlineDate: tomorrow, note: 'keep' } };
   openQueue([item]);
   fireEvent.click(button('Gantt'));
+  fireEvent.change(screen.getByLabelText('Jump to date'), { target: { value: day } });
   const end = () => screen.getByRole('button', { name: 'Planned end for Talk' });
   fireEvent.keyDown(end(), { key: 'ArrowLeft' });
   expect(loadForest(localStorage)).toEqual([item]);
-  fireEvent.click(screen.getByText('End'));
-  const input = document.querySelector('.gantt-dates input')!;
+  fireEvent.click(end());
+  const input = document.querySelector('.gantt-field input')!;
   fireEvent.change(input, { target: { value: tomorrow } });
-  fireEvent.blur(input);
+  fireEvent.click(screen.getByText('Save'));
   const plan = loadForest(localStorage);
   expect(plan[0]).toEqual({ ...item, metadata: { ...item.metadata, plannedEndDate: tomorrow } });
   for (const copy of [importMarkdown(exportMarkdown(plan)), parseForest(serializeForest(plan))]) {
@@ -476,11 +481,4 @@ it('edits and clears a planned end while retaining the deadline, schedule, tool 
   expect(loadForest(localStorage)).toEqual([item]);
   fireEvent.keyDown(end(), { key: 'z', ctrlKey: true });
   expect(loadForest(localStorage)[0].metadata?.plannedEndDate).toBe('2028-03-02');
-});
-
-it('bounds the Gantt calendar for widely spaced dates and ignores invalid deadlines', () => {
-  const forest = ['2028-02-30', '0001-01-01', '9999-12-31'].map(deadlineDate => ({ ...task(deadlineDate), metadata: { deadlineDate } }));
-  const projects = ganttProjects([{ forest }]);
-  expect(projects).toHaveLength(2);
-  expect(ganttAxis(projects).count).toBeLessThanOrEqual(60);
 });

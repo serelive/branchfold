@@ -74,7 +74,7 @@ exports.run = async function () {
           document.querySelector('.queue-resize').click();
           await waitFor(() => document.querySelector('.with-queue .workspace'));
           document.querySelector('.gantt-trigger').click();
-          await waitFor(() => document.querySelector('.gantt-title')?.textContent === 'Child');
+          await waitFor(() => document.querySelectorAll('.gantt-track').length === 2 && document.querySelector('.gantt-deadline'));
           const duePosition = document.querySelector('.gantt-deadline').style.left;
           document.querySelector('.gantt-grip.end').focus();
           press('ArrowRight');
@@ -82,7 +82,7 @@ exports.run = async function () {
           if (document.querySelector('.gantt-deadline').style.left !== duePosition) throw new Error('End edit moved deadline');
           document.querySelector('button[title="Undo"]').click();
           await waitFor(() => !document.querySelector('.gantt-grip.end.set'));
-          document.querySelector('.goals-trigger').click();
+          document.querySelector('.gantt-trigger').click();
           await waitFor(() => document.querySelector('.with-queue .workspace'));
           document.querySelector('.queue-trigger').click();
           await waitFor(() => document.querySelector('.queue-day:first-child .queue-link')?.textContent === 'Child');

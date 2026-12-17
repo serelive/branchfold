@@ -1,0 +1,88 @@
+import { expect, it } from 'vitest';
+import { DAY, changePlan, dayTick, inOrder, plan, stamp, tickOf } from '../web/gantt';
+import { adjacent, atPosition, combine, deadlinePosition, initialCalendar, position, snap, timeline, togglePeriod } from '../web/timeline';
+import { exportMarkdown, importMarkdown } from '../web/markdown';
+import { placeInQueue } from '../web/queue';
+import { parseForest, serializeForest } from '../web/tree';
+
+const date = '2028-02-29';
+const calendar = initialCalendar(date);
+const axis = timeline(calendar);
+const index = axis.lower.findIndex(p => p.start === dayTick(date));
+const day = axis.lower[index];
+
+it('refines independent days and nested hours without disturbing the rest of the week', () => {
+  let view = togglePeriod(calendar, day);
+  const hour = timeline(view).lower[index + 9];
+  view = togglePeriod(view, hour);
+  view = togglePeriod(view, axis.lower[index + 1]);
+  const mixed = timeline(view);
+  expect(mixed.upper).toEqual(axis.upper);
+  expect(mixed.lower.slice(0, index)).toEqual(axis.lower.slice(0, index));
+  expect(mixed.lower.filter(p => p.scale === 'Quarter hour')).toHaveLength(4);
+  expect(mixed.lower.filter(p => p.scale === 'Hour')).toHaveLength(47);
+  expect(position(mixed, day.start + 37)).toBe(index + 10);
+  expect(snap(mixed, index + 10, 'start')).toEqual({ date, time: '09:15' });
+  expect(deadlinePosition(mixed, day.end)).toBe(index + 26.5);
+  expect(timeline(togglePeriod(view, day)).lower[index]).toEqual(day);
+  expect(togglePeriod(view, day).expanded).toEqual([axis.lower[index + 1]]);
+});
+
+it('combines only compatible neighbors and recovers the original timeline', () => {
+  const next = axis.lower[index + 1];
+  expect(adjacent(day, axis.upper[0])).toBe(false);
+  expect(combine(calendar, day, axis.lower[index + 2])).toBe(calendar);
+  const view = combine(calendar, next, day);
+  const mixed = timeline(view);
+  expect(mixed.lower).toHaveLength(axis.lower.length - 1);
+  expect(position(mixed, day.end)).toBe(index + .5);
+  expect(deadlinePosition(mixed, day.end)).toBe(index + .25);
+  expect(atPosition(mixed, index + .75)).toBe(day.end + DAY / 2);
+  expect(timeline(togglePeriod(view, mixed.lower[index]))).toEqual(axis);
+  expect(timeline(combine(calendar, axis.upper[0], axis.upper[1])).upper).toHaveLength(5);
+});
+
+it('partitions month, year and week windows without gaps across leap days and calendar limits', () => {
+  for (const anchor of ['0001-01-01', date, '9999-12-31']) for (const scale of [0, 1, 2]) {
+    const view = timeline({ ...initialCalendar(anchor), scale });
+    for (const periods of [view.upper, view.lower]) {
+      expect(periods[0].start).toBe(view.start);
+      expect(periods.at(-1)?.end).toBe(view.end);
+      periods.forEach((p, i) => { if (i) expect(periods[i - 1].end).toBe(p.start); });
+    }
+    expect(view.lower.length).toBeLessThan(60);
+  }
+});
+
+it('keeps local times exact on a nonuniform axis and preserves date-only semantics', () => {
+  const end = { date, time: '17:45' };
+  expect(tickOf({ date }, 'end')).toBe(day.end);
+  expect(snap(axis, position(axis, tickOf(end, 'end')) + 1, 'end', end)).toEqual({ date: '2028-03-01', time: '17:45' });
+  expect(inOrder(end, { date, time: '17:30' })).toBe(false);
+  expect(stamp(date, '12:11')).toEqual({ date });
+  expect(stamp('2027-02-29')).toBeUndefined();
+});
+
+it('round-trips optional times with Queue and unrelated metadata and clears a removed start', () => {
+  const original = importMarkdown('- [ ] Plan <!--branchfold:{"tool":"Notion","note":"keep","deadlineDate":"2028-03-02"}-->');
+  const source = { forest: original };
+  const start = { date, time: '08:15' }, end = { date, time: '17:45' };
+  for (const side of ['start', 'end'] as const) {
+    const changes = changePlan([source], { source, node: source.forest[0] }, side, side === 'start' ? start : end);
+    source.forest = changes.get(source)!;
+  }
+  const md = exportMarkdown(source.forest);
+  expect(md.match(/<!--branchfold:/g)).toHaveLength(1);
+  for (const [node] of [importMarkdown(md), parseForest(serializeForest(source.forest))]) {
+    expect(plan(node)).toEqual({ start, end, due: '2028-03-02' });
+    expect(node.tool).toBe('Notion');
+    expect(node.metadata?.note).toBe('keep');
+  }
+  const entry = { source, node: source.forest[0] };
+  expect(changePlan([source], entry, 'end', { date, time: '08:12' }).size).toBe(0);
+  const moved = placeInQueue([entry], [], { day: '2028-02-28' }).get(source)!;
+  expect(moved[0].metadata?.queueTime).toBe(start.time);
+  const removed = placeInQueue([entry], []).get(source)!;
+  expect(removed[0].metadata?.queueTime).toBeUndefined();
+  expect(plan(removed[0]).end).toEqual(end);
+});

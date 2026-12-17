@@ -86,13 +86,27 @@ Moving a task updates its inherited tags automatically. Removing a date keeps th
 
 ## Gantt chart
 
-Choose **Gantt** beside Queue to see tasks with their own deadline, grouped by project. The browser includes all workspaces. VS Code shows the current document. Set or change the due date in **Deadlines**. A flag inherited from an ancestor alone leaves a task out of the chart.
+Choose **Gantt** beside **Queue** to open a timeline alongside the active workspace or VS Code document. Every visible task has a row, including tasks without dates. Fold, focus, move or edit tasks in the outline as usual. Choose **Gantt** again to return to the ordinary tree.
 
-- Drag the **left handle** to set the start. This schedules the task in Queue or moves it to the new day.
-- Drag the **right handle** to set an optional planned end. A solid bar spans both dates, including the last day. A hollow handle marks a missing date.
-- The **vertical line** marks the right edge of the due day. It stays on that date when you edit the plan and turns red if work runs past it.
+### Schedule a task
 
-Click a handle or a date below the title to enter a precise date. Press Enter or leave the field to apply it. With a handle focused, use ← or → to move one day, or Delete to clear that date. Clearing the start removes the Queue entry. Choose the task title to open its source in the tree.
+Hover over a timeline row and choose **+** or **…**, or click a circular handle. Choose **Start** or **End**, enter a date and optionally a local time in 15-minute steps, then **Save**. Repeat for the other endpoint. Leave the time blank for a whole-day boundary.
+
+- Drag the left circle to change the start in **Queue**. Clearing the start removes the Queue entry.
+- Drag the right circle to change the optional planned end. A pale circle marks an unset endpoint. A green line joins the two dates.
+- With a circle focused, press **←** or **→** to move one day. Hold **Shift** to move 15 minutes. Press **Delete** to clear that endpoint.
+
+A rectangle marks the task’s own deadline. It turns red if the plan runs late. Change the due date in **Deadlines**. If moving a task in Queue puts its start after its planned end, choose **!** on the row to correct either date.
+
+### Explore the timeline
+
+The upper header starts with weeks and the lower header with days. Use **Shift + wheel** to scroll horizontally. Scroll over the upper header for larger jumps. Use the date field, arrows or **Today** to move to another date.
+
+- Click a day in the lower header to see its hours. Click or hold an hour to see four quarter hours. Expand several periods independently. Use **×** beside an expanded period to collapse it.
+- Drag a period onto a neighboring period of the same scale in the same header to combine them. Click the combined period to separate them.
+- Click an upper period or **−** to change the whole timeline to months and weeks, then years and months. Use **+** to return to a finer scale. Changing the global scale clears local expansions and combinations.
+
+These views keep all saved dates and times intact.
 
 ## Import and export task trees
 

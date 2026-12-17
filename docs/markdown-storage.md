@@ -23,13 +23,13 @@ Opening a file leaves its contents untouched. **Save document** replaces it with
 ```markdown
 - [ ] Submit proposal <!--branchfold:{"goalIds":["g2"],"queueTag":"Proposal","tools":["VSCode","Obsidian"]}-->
   - [x] Collect references <!--branchfold:{"hidden":true}-->
-  - [ ] Draft abstract <!--branchfold:{"queueDate":"2026-12-18","queueOrder":2,"plannedEndDate":"2026-12-20","deadlineDate":"2026-12-21","deadlineOrder":1}-->
+  - [ ] Draft abstract <!--branchfold:{"queueDate":"2026-12-18","queueTime":"09:15","queueOrder":2,"plannedEndDate":"2026-12-20","plannedEndTime":"16:30","deadlineDate":"2026-12-21","deadlineOrder":1}-->
 - [x] Run pilot <!--branchfold:{"archived":true,"goalIds":["g2"],"tool":"VSCode"}-->
 
 <!--branchfold-goals:[{"id":"g1","title":"Improve research skills","level":1,"parents":[]},{"id":"g2","title":"Gain field experience","level":2,"parents":["g1"]}]-->
 ```
 
-Both projects support **Gain field experience**, which in turn supports **Improve research skills**. **Run pilot** retains its link while archived. Restoring it brings the project back into the map. **Draft abstract** appears in the queue on December 18 with the inherited **#Proposal** tag. Its planned end is December 20 and its deadline is December 21.
+Both projects support **Gain field experience**, which in turn supports **Improve research skills**. **Run pilot** retains its link while archived. Restoring it brings the project back into the map. **Draft abstract** appears in the queue on December 18 at 09:15 with the inherited **#Proposal** tag. Its planned end is December 20 at 16:30 and its deadline is December 21.
 
 ## How to read a task line
 
@@ -40,8 +40,10 @@ An ordinary task needs only `- [ ] Title` or `- [x] Title`. Branchfold writes tw
 | `tool` or `tools` | One label as a string or several as an array of strings. Use one form per task. |
 | `queueTag` | A label shown in the queue on this task and its descendants. Only the task that defines it stores the label. |
 | `queueDate` | Local calendar date in `YYYY-MM-DD` form. Each dated task has its own queue entry. |
+| `queueTime` | Optional local start time on `queueDate`, in 24-hour `HH:mm` form. |
 | `queueOrder` | Numeric rank within the date, smallest first. Fractional values allow inserting between entries. |
-| `plannedEndDate` | Optional inclusive Gantt end in `YYYY-MM-DD` form. The start is `queueDate`. Both are included with Queue exports. |
+| `plannedEndDate` | Optional inclusive Gantt end in `YYYY-MM-DD` form. The start is `queueDate`. A date without a time includes the whole final day. |
+| `plannedEndTime` | Optional local end time on `plannedEndDate`, in 24-hour `HH:mm` form. |
 | `deadlineDate` | Local due date in `YYYY-MM-DD` form. A task can have a deadline without a scheduled day. |
 | `deadlineOrder` | Numeric rank among tasks due on that date, independent of queue order. |
 | `archived: true` | Manually archived root project. A project without subtasks can stay unchecked. Excluded from Goals even when the outline shows all projects. |
@@ -49,7 +51,9 @@ An ordinary task needs only `- [ ] Title` or `- [x] Title`. Branchfold writes tw
 | `goalIds` | Array of goal IDs supported by this root project. A project can support multiple goals. |
 | `goalPosition` | Optional root card position as `[layer, row]`. Layers start at 1 and rows start at 0. |
 
-**Queue.** Branchfold groups dated tasks at display time. Empty day headings and descendants shown for context take no extra lines in the file. A missing rank counts as zero. Ties follow workspace order, then outline order. Unscheduling removes the date and rank while keeping the tag. Checking a queued item updates its original checkbox.
+**Queue.** Branchfold groups dated tasks at display time. Empty day headings and descendants shown for context take no extra lines in the file. A missing rank counts as zero. Ties follow workspace order, then outline order. Unscheduling clears the start date, start time and rank while keeping the tag and planned end. Checking a queued item updates its original checkbox.
+
+**Gantt times.** Use minutes `00`, `15`, `30` or `45`. Each time belongs to its date and clears with it. **Include queue** exports both endpoints and their times in Markdown and JSON. **Include deadlines** controls the separate date-only deadline.
 
 **Visibility.** Archiving or hiding keeps the branch in place, including any scheduled entries. Reopening the item in Branchfold clears its mark. The two **Finished work** filters are local preferences. Choosing **Hide all** leaves the saved marks unchanged.
 

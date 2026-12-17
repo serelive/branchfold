@@ -11,9 +11,9 @@ import { CATALOG_KEY } from '../web/toolCatalog';
 const spaces = [{ id: 'main', name: 'Other' }, { id: 'r', name: '研究 #1 & <lab>' }, { id: 'e', name: 'Empty' }];
 const index = { active: 'r', spaces };
 const catalog = { names: ['Unused', 'VSCode'], manual: true };
-const forest = [{ id: 'a', title: 'Paper', done: true, metadata: { archived: true, queueTag: 'Thesis', plannedEndDate: '2027-02-03', deadlineDate: '2027-02-04', deadlineOrder: 2 },
+const forest = [{ id: 'a', title: 'Paper', done: true, metadata: { archived: true, queueTag: 'Thesis', plannedEndDate: '2027-02-03', plannedEndTime: '10:45', deadlineDate: '2027-02-04', deadlineOrder: 2 },
   children: [{ id: 'b', title: 'Read', done: true, tool: 'VSCode', children: [],
-    metadata: { hidden: true, extra: 'keep', queueDate: '2026-12-18', queueOrder: 3 } }] }];
+    metadata: { hidden: true, extra: 'keep', queueDate: '2026-12-18', queueTime: '08:30', queueOrder: 3 } }] }];
 const other = [{ id: 'a', title: 'Private', done: false, children: [], metadata: { queueDate: '2026-12-18', queueOrder: 1 } }];
 const a = projectKey('a', 'r'), b = projectKey('a', 'main');
 const goals = [
@@ -63,6 +63,8 @@ for (const format of ['md', 'json'] as const) {
         expect(text.includes('queueOrder')).toBe(queue);
         expect(text.includes('queueTag')).toBe(queue);
         expect(text.includes('plannedEndDate')).toBe(queue);
+        expect(text.includes('queueTime')).toBe(queue);
+        expect(text.includes('plannedEndTime')).toBe(queue);
         expect(text.includes('Publish')).toBe(includeGoals);
         expect(text).toMatch(/archived/);
         expect(text).toMatch(/hidden/);

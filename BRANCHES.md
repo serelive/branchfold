@@ -1,6 +1,6 @@
 # Branchfold development tree
 
-Current focus: integrate the timeline into the workspace tree and verify local time expansion and quarter-hour editing.
+Current focus: review the integrated timeline with real project trees and touch input.
 
 Issues and PRs hold individual discussions. This tree tracks milestones, not Git branches or automatic authorization. See [product direction](docs/product-decisions.md) and [completed branch-1 history](docs/archive/BRANCHES_b1_v3.md).
 
@@ -148,7 +148,8 @@ Issues and PRs hold individual discussions. This tree tracks milestones, not Git
   - [x] Drag either end or enter dates to change the Queue start and optional planned end independently of the deadline.
   - [x] Verify 196 tests, both builds, Firefox drag, date entry, undo and reload, and VS Code integration.
 
-- [ ] Refine workspace tabs and the Gantt timeline
+- [x] Refine workspace tabs and the [Gantt timeline](docs/user-guide.md#gantt-chart)
   - [x] Switch, reorder, rename, create and delete workspaces directly. Verify Firefox drag, confirmation, persistence and existing task transfers.
-  - [ ] Align the timeline with every visible tree row and support local refinement, merging periods and global scale changes.
-  - [ ] Edit and round-trip optional quarter-hour times, with existing date-only plans intact.
+  - [x] Align the timeline with every visible tree row and support local refinement, merging periods and global scale changes.
+  - [x] Edit and round-trip optional quarter-hour times, with existing date-only plans intact.
+  - [x] Verify 200 tests, TypeScript, both builds, Firefox interactions and deep row alignment, and VS Code integration.

@@ -689,7 +689,7 @@ for trigger in ['.queue-trigger','.deadline-trigger']:
  assert js('return !!document.querySelector(".workspace").getClientRects().length')
 print('PASS: flag stroke, deadline display settings and both full-page queues')
 
-# Gantt uses explicit deadlines and edits Queue and planned end independently.
+# Gantt uses existing visible rows and edits Queue and planned end independently.
 def iso(n):
  return (datetime.date.today()+datetime.timedelta(days=n)).isoformat()
 def plan(name,due,start=None,end=None):
@@ -706,12 +706,20 @@ js('localStorage.setItem("branchfold.tree.v1:other",JSON.stringify({version:1,no
 req('/refresh',{})
 wait('document.querySelector(".gantt-trigger")')
 click('.gantt-trigger')
-wait('document.querySelectorAll(".gantt-deadline").length===5')
-assert js('return document.querySelectorAll(".gantt-project").length===3')
-assert js('return Math.abs(document.querySelector(".gantt-deadline").getBoundingClientRect().right-document.querySelector(".gantt-ticks time:nth-child(9)").getBoundingClientRect().right)<1')
+def aligned(count):
+ assert js('''const rows=[...document.querySelectorAll(".row-shell")];return rows.length===arguments[0] && rows.every(row=>{
+ const a=row.querySelector(".node").getBoundingClientRect(), b=row.querySelector(".gantt-track").getBoundingClientRect();
+ return Math.abs(a.y+a.height/2-b.y-b.height/2)<1 && Math.abs(b.x-document.querySelector(".time-header").getBoundingClientRect().x)<1})''', count)
+aligned(5)
 (ARTIFACTS/'gantt.png').write_bytes(base64.b64decode(req('/screenshot')))
+click('[data-row-id="Thesis"] .node-control')
+aligned(7)
+click('[data-row-id="Workshop"] .node-control')
+aligned(4)
+click('[data-row-id="Workshop"] .node-control')
+aligned(7)
 def resize_bar(selector,n):
- dx=round(js('return document.querySelector(".gantt-ticks time").getBoundingClientRect().width')*n)
+ dx=round(js('return document.querySelector(".time-lower button").getBoundingClientRect().width')*n)
  pointer_actions([{'type':'pointerMove','origin':js('return document.querySelector(arguments[0])',selector),'duration':0,'x':0,'y':0},
   {'type':'pointerDown','button':0},{'type':'pointerMove','origin':'pointer','duration':150,'x':dx,'y':0},{'type':'pointerUp','button':0}])
 def first_plan():
@@ -723,20 +731,75 @@ assert first_plan()['plannedEndDate']==iso(3) and first_plan()['deadlineDate']==
 button('Undo')
 assert first_plan()['plannedEndDate']==iso(4) and first_plan()['queueDate']==iso(1)
 click('.gantt-grip.end')
-wait('document.querySelector(".gantt-dates input")')
-js('const input=document.querySelector(".gantt-dates input"); input.value=arguments[0]; input.blur()',iso(5))
-wait('!document.querySelector(".gantt-dates input")')
-assert first_plan()['plannedEndDate']==iso(5) and first_plan()['deadlineDate']==iso(6)
-resize_bar('.gantt-project:last-child .gantt-grip.end',1)
-assert js('return JSON.parse(localStorage.getItem("branchfold.tree.v1:other")).nodes[0].children[0].metadata.plannedEndDate')==iso(8)
+wait('document.querySelector(".gantt-field input")')
+js('''for(const [type,value] of [['date',arguments[0]],['time','16:45']]){
+ const input=document.querySelector('.gantt-field input[type='+type+']');
+ Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,value);
+ input.dispatchEvent(new Event('input',{bubbles:true}));}''',iso(5))
+click('.gantt-field .primary')
+assert first_plan()['plannedEndDate']==iso(5) and first_plan()['plannedEndTime']=='16:45' and first_plan()['deadlineDate']==iso(6),first_plan()
+print('PASS: Gantt alignment, dragging, time entry, undo and Queue dates')
+saved_plan=stored()
+def daycell(n):
+ return '.time-lower [data-date="'+iso(n)+'"][data-scale="Day"]'
+def wheel(selector,delta):
+ return js('''const strip=document.querySelector('.time-header'), x=strip.scrollLeft;
+ document.querySelector(arguments[0]).dispatchEvent(new WheelEvent('wheel',{shiftKey:true,deltaY:arguments[1],cancelable:true,bubbles:true}));
+ return strip.scrollLeft-x''',selector,delta)
+assert wheel('.time-upper',10)>wheel('.time-lower',10)>0
+button('Today')
+def combine_days():
+ pointer_actions([{'type':'pointerMove','origin':js('return document.querySelector(arguments[0])',daycell(2)),'x':0,'y':0},
+  {'type':'pointerDown','button':0},{'type':'pointerMove','origin':js('return document.querySelector(arguments[0])',daycell(3)),'duration':200,'x':0,'y':0},{'type':'pointerUp','button':0}])
+combine_days()
+wait('document.querySelector(".time-lower [data-combined]")')
+assert js('return document.querySelectorAll(".time-lower .period").length===41')
+click('.time-lower [data-combined]')
+assert not js('return document.querySelector(".time-lower [data-combined]")')
+click(daycell(1))
+wait('document.querySelectorAll("[data-scale=Hour]").length===24')
+pointer_actions([{'type':'pointerMove','origin':js('return document.querySelectorAll("[data-scale=Hour]")[2]'),'x':0,'y':0},
+ {'type':'pointerDown','button':0},{'type':'pause','duration':620},{'type':'pointerUp','button':0}])
+wait(r'document.querySelectorAll("[data-scale=Hour]").length===23 && document.querySelectorAll("[data-scale=\"Quarter hour\"]").length===4')
+aligned(7)
+(ARTIFACTS/'gantt-detail.png').write_bytes(base64.b64decode(req('/screenshot')))
+assert stored()==saved_plan
+resize_bar('.gantt-grip.start',1.5)
+assert first_plan()['queueTime']=='01:30',first_plan()
+button('Undo')
+assert stored()==saved_plan
+click('.time-expanded button:last-child')
+wait('document.querySelectorAll("[data-scale=Hour]").length===24')
+js('document.querySelector(".time-upper .today").click()')
+wait('document.querySelector(".time-controls strong").textContent==="Month / Week"')
+assert not js('return document.querySelector(".time-expanded")')
+button('Finer scale')
+assert stored()==saved_plan
+button('Today')
+click('.gantt-trigger')
+assert js('return !document.querySelector(".gantt-track")')
+click('.queue-trigger')
+assert js('return [...document.querySelectorAll(".queue-day:nth-child(2) .queue-link")].some(x=>x.textContent.includes("Draft abstract"))')
 req('/refresh',{})
 wait('document.querySelector(".gantt-trigger")')
 click('.gantt-trigger')
-assert first_plan()['queueDate']==iso(1)
-for width in [320,375,580,650,760,820,1200]:
- req('/window/rect', {'width':width,'height':800})
- assert js('return document.documentElement.scrollWidth<=innerWidth'),width
-click('.goals-trigger')
-click('.queue-trigger')
-assert 'Draft abstract' in queued(second)
-print('PASS: Gantt grouping, right-edge deadlines, both drag handles, cross-workspace update, undo, reload and Queue rescheduling')
+assert first_plan()['plannedEndTime']=='16:45'
+print('PASS: local day and quarter expansion, scale transitions, merging, Shift wheel, time drag, undo, reload')
+# Deep, variable height rows use the same timeline origin and scrolling container.
+branch=plan('Draft',2,0,1)
+for n in range(9):
+ branch=dict(task('Level '+str(n),branch),tools=['Notion','VSCode','ChatGPT'])
+load([branch]+[task('Extra '+str(i)) for i in range(20)])
+click('.gantt-trigger')
+aligned(30)
+js('document.querySelector(".tree-scroll").scrollTop=145')
+aligned(30)
+assert js('''const r=document.querySelector('[data-track="Draft"] .gantt-deadline').getBoundingClientRect();
+const b=document.querySelector('[data-track="Draft"]').getBoundingClientRect();
+const d=document.querySelector('.time-lower [data-date="'+arguments[0]+'"]').getBoundingClientRect();
+return Math.abs(r.x+r.width/2-d.x-d.width/2)<1 && Math.abs(r.y+r.height/2-b.y-b.height/2)<1''',iso(2))
+for size in (360,600,820,1200):
+ req('/window/rect',{'width':size,'height':800})
+ aligned(30)
+ assert js('return document.documentElement.scrollWidth<=innerWidth')
+print('PASS: deep row alignment after scrolling and resizing')

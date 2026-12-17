@@ -18,7 +18,7 @@ export function exportNodes(nodes: Forest, options: Options): Forest {
   if (options.goals && options.queue && options.deadlines !== false) return nodes;
   return nodes.map(({ children, metadata, ...node }) => {
     const fields = { ...metadata };
-    if (!options.queue) { delete fields.queueDate; delete fields.queueOrder; delete fields.queueTag; delete fields.plannedEndDate; }
+    if (!options.queue) { delete fields.queueDate; delete fields.queueOrder; delete fields.queueTag; delete fields.plannedEndDate; delete fields.queueTime; delete fields.plannedEndTime; }
     if (options.deadlines === false) { delete fields.deadlineDate; delete fields.deadlineOrder; }
     if (!options.goals) { delete fields.goalIds; delete fields.goalPosition; }
     return { ...node, ...(Object.keys(fields).length ? { metadata: fields } : {}), children: exportNodes(children, options) };
