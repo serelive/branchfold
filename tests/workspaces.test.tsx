@@ -20,14 +20,12 @@ const nameField = () => screen.getByRole('textbox', { name: 'Workspace name' });
 const titles = () => screen.queryAllByLabelText('Task title').map(node => (node as HTMLInputElement).value);
 
 async function create(user: ReturnType<typeof userEvent.setup>, name: string) {
-  await user.click(toggle());
   await user.click(button('+ New workspace'));
   await user.type(nameField(), name);
   await user.click(button('Create workspace'));
 }
 async function switchTo(user: ReturnType<typeof userEvent.setup>, name: string) {
-  await user.click(toggle());
-  await user.click(button(name));
+  await user.click(button('Switch to ' + name));
 }
 
 it('keeps legacy data in place and remembers the active tree, names, tools and appearance', async () => {
@@ -35,8 +33,7 @@ it('keeps legacy data in place and remembers the active tree, names, tools and a
   const view = render(<Workspace />);
   expect(titles()).toEqual(['Paper', 'Meeting']);
   expect(localStorage.getItem(WORKSPACES_KEY)).toBeNull();
-  await user.click(toggle());
-  await user.click(button('Rename workspace'));
+  await user.dblClick(toggle());
   await user.clear(nameField());
   await user.keyboard('Research{Enter}');
   await user.click(button('Settings'));
@@ -118,25 +115,21 @@ it('isolates import, export and deletion, including cancellation and protection 
   expect(await content).toBe('- [ ] Lecture\n');
   expect((download.mock.instances[0] as HTMLAnchorElement).download).toBe('branchfold-Courses.md');
   await user.click(button('Close settings'));
-  await user.click(toggle());
-  await user.click(button('Delete workspace'));
+  fireEvent.keyDown(toggle(), { key: 'Delete' });
   await user.click(button('Cancel'));
   expect(titles()).toEqual(['Lecture']);
-  await user.click(toggle());
-  await user.click(button('Delete workspace'));
+  fireEvent.keyDown(toggle(), { key: 'Delete' });
   await user.click(button('Delete permanently'));
   expect(titles()).toEqual(['Paper', 'Meeting']);
   expect(localStorage.getItem(STORAGE_KEY)).toBe(original);
   expect(localStorage.getItem(workspaceKey(STORAGE_KEY, id))).toBeNull();
   expect(localStorage.getItem(workspaceKey(CATALOG_KEY, id))).toBeNull();
-  await user.click(toggle());
   expect(screen.queryByText('Delete workspace')).toBeNull();
 });
 
 it('rejects empty or duplicate names and supports Escape and Chinese mode', async () => {
   const user = userEvent.setup();
   render(<App />);
-  await user.click(toggle());
   await user.click(button('+ New workspace'));
   await user.type(nameField(), '  ');
   expect((button('Create workspace') as HTMLButtonElement).disabled).toBe(true);

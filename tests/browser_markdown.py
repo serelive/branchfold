@@ -105,8 +105,11 @@ assert stored()[0]['title'] == 'Parent edited'
 print('PASS: unified Markdown import/edit/export, default visuals, append/replace, undo, focus, reload, original-file preservation')
 
 # Switch between independent workspaces, including a native cross-workspace paste.
-click('.space-trigger')
-button('Rename workspace')
+def double_tab(selector):
+ req('/actions',{'actions':[{'type':'pointer','id':'mouse','parameters':{'pointerType':'mouse'},'actions':[
+  {'type':'pointerMove','duration':0,'origin':js('return document.querySelector(arguments[0])',selector),'x':0,'y':0},
+  *([{'type':'pointerDown','button':0},{'type':'pointerUp','button':0}]*2)]}]})
+double_tab('.space-trigger')
 keys(('\ue009', 'a'), ('\ue009', 'x'))
 assert js('return document.activeElement.value === "" && !document.querySelector(".pre-cut")')
 keys(*'Research', '\ue007')
@@ -114,7 +117,6 @@ wait('document.querySelector(".space-trigger strong").textContent === "Research"
 js('document.querySelector("[data-row-id]").focus()')
 keys(('\ue009', 'x'))
 wait('document.querySelector(".pre-cut")')
-click('.space-trigger')
 button('+ New workspace')
 keys(*'Courses', '\ue007')
 wait('document.querySelector(".space-trigger strong").textContent === "Courses"')
@@ -129,25 +131,21 @@ wait('document.querySelectorAll("[data-row-id]").length === 2')
 button('Undo')
 button('+ Add root task')
 keys(*'Lecture', '\ue00c')
-click('.space-trigger')
-click('.space-list button:not([aria-current])')
+click('.space-tab:not([aria-current])')
 assert js('return document.querySelectorAll("[data-row-id]").length === 3 && !document.querySelector(".pre-cut")')
 assert stored()[0]['title'] == 'Parent edited'
 assert tab_positions() == positions
-click('.space-trigger')
-click('.space-list button:not([aria-current])')
+click('.space-tab:not([aria-current])')
 req('/refresh', {})
 wait('document.querySelector(".title")?.value === "Lecture"')
 assert tab_positions() == positions
 assert js('return document.querySelectorAll("[data-row-id]").length === 1')
 req('/window/rect', {'width': 420, 'height': 760})
-click('.space-trigger')
-assert js('const r=document.querySelector(".space-panel").getBoundingClientRect();return r.left >= 0 && r.right <= innerWidth')
+assert js('document.querySelector(".space-trigger").click();return !document.querySelector(".space-panel")')
 (ARTIFACTS/'workspaces.png').write_bytes(base64.b64decode(req('/screenshot')))
 print('PASS: workspace rename, creation, native cut/paste isolation, undo, switching, reload and narrow layout')
 
 # Drag a whole subtree to the other workspace, then undo from the destination.
-click('.space-trigger')
 button('Switch to Research')
 wait('document.querySelectorAll("[data-row-id]").length === 3')
 source_handle = js('return document.querySelector(".node-control")')
@@ -177,7 +175,7 @@ button('Undo move')
 assert [n['title'] for n in stored()] == ['Parent edited', 'Other']
 print('PASS: Firefox workspace drop, destination undo, keyboard move and source undo')
 
-# The + target appears only during drag. Start low in a long tree so the
+# The + target also accepts tasks. Start low in a long tree so the
 # sticky workspace strip must remain reachable with the pointer held down.
 many = [{'id': str(i), 'title': 'Task ' + str(i), 'done': False, 'children': []} for i in range(40)]
 load(many)
@@ -210,16 +208,38 @@ for name in ['Courses', 'Research', 'Task 38']:
  button('Switch to ' + name)
  assert tab_positions() == positions
  assert js('return document.querySelector(".space-tab[aria-current] strong").textContent') == name
-click('.space-trigger')
-assert js('const r=document.querySelector(".space-panel").getBoundingClientRect();return r.left >= 0 && r.right <= innerWidth && document.elementFromPoint(r.left+24,r.top+24)?.closest(".space-panel")!==null')
-keys('\ue00c')
+def tab_drag(source, dest):
+ pointer_actions([{'type':'pointerMove','duration':0,'origin':js('return document.querySelector(arguments[0])',source),'x':0,'y':0},
+  {'type':'pointerDown','button':0},{'type':'pointerMove','duration':70,'origin':'pointer','x':0,'y':30}])
+ wait('document.querySelector(".space-delete")')
+ pointer_actions([{'type':'pointerMove','duration':180,'origin':js('return document.querySelector(arguments[0])',dest),'x':-8,'y':0},
+  {'type':'pointerUp','button':0}])
+tab_drag('.space-trigger','.space-tab:first-child')
+assert [t[0] for t in tab_positions()]==['Task 38','Research','Courses']
+req('/refresh',{})
+wait('document.querySelector(".space-trigger")')
+assert [t[0] for t in tab_positions()]==['Task 38','Research','Courses']
+tab_drag('.space-trigger','.space-tab:last-child')
+tab_drag('.space-tab:last-child','.space-tab:nth-child(2)')
+assert [t[0] for t in tab_positions()]==['Research','Courses','Task 38']
+double_tab('.space-tab[data-name="Courses"]')
+wait('document.querySelector(".space-edit input")')
+keys(*'Study','\ue00c')
+assert js('return document.querySelector(".space-trigger").textContent')=='Courses'
+button('Switch to Task 38')
+tab_drag('.space-tab:first-child','.space-delete')
+button('Cancel')
+assert len(tab_positions())==3
 # A scrolled strip should stay put when switching to another fully visible tab.
 js('const css=document.createElement("style"); css.textContent="main { width: 320px }"; document.head.append(css); document.querySelector(".space-tabs").scrollLeft=500')
 scroll = js('return document.querySelector(".space-tabs").scrollLeft')
 assert scroll > 0
 click('.space-tab[data-name="Courses"]')
 assert js('return document.querySelector(".space-tabs").scrollLeft') == scroll
-print('PASS: workspace order, stable tab positions and rightmost menu after switching')
+tab_drag('.space-tab[data-name="Task 38"]','.space-delete')
+button('Delete permanently')
+assert len(tab_positions())==2 and js('return document.querySelector(".title").value')=='Lecture'
+print('PASS: workspace reorder, inline rename, drag deletion, confirmation and persistence')
 
 # A day is a fixed queue parent. Its children can cross workspace boundaries.
 js('localStorage.clear()')

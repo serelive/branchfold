@@ -8,7 +8,7 @@ import { QueueTagEditor } from './AnnotationPopover';
 import ToolEditor from './ToolEditor';
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type KeyboardEvent } from 'react';
 import { addNode, updateNode, toggleCompletion, toggleVisibility, isMarked, serializeForest, findNode, nodeLocation, nodePath, visibleNodes, deleteNode, moveNode, moveRelative, outlineMove, type OutlineMove, type Forest, type DropPosition } from './tree';
-import { nameKey, loadForest, saveForest, loadWorkspaces, workspaceKey, STORAGE_KEY, WORKSPACES_KEY, type Workspaces } from './storage';
+import { applyWrites, nameKey, loadForest, saveForest, loadWorkspaces, workspaceKey, STORAGE_KEY, WORKSPACES_KEY, type Workspaces } from './storage';
 import { editQueue, moveAcross, restoreMove, stepHistory, type HistoryEntry, type Session, type Snapshot } from './workspaceMoves';
 import WorkspaceSwitcher from './WorkspaceSwitcher';
 import NodeControl from './NodeControl';
@@ -68,6 +68,7 @@ type BrowserSpace = {
   restored: (index: Workspaces) => void;
   sessions: Map<string, Session>;
   tabScroll: RefObject<number>;
+  lastClick: RefObject<{ id: string; time: number } | null>;
   update: (next: Workspaces, session: Session, expected?: Workspaces) => boolean;
 };
 
@@ -89,21 +90,29 @@ function BrowserEditor(queue: QueueProps) {
   });
   const sessions = useRef(new Map<string, Session>());
   const tabScroll = useRef(0);
+  const lastClick = useRef<{ id: string; time: number } | null>(null);
   if (!index) return <main><p role="alert" className="warning">{t('The workspace list could not be opened. Check browser storage before reloading. Your tasks have not been changed.')}</p></main>;
 
   const { active, spaces } = index;
   function update(next: Workspaces, session: Session, expected?: Workspaces) {
-    const deleting = !next.spaces.some(space => space.id === active);
+    const deleting = spaces.find(item => !next.spaces.some(space => space.id === item.id));
+    if (!next.spaces.length) return false;
     try {
       // A stale tab must not remove workspaces created in another tab.
       if (JSON.stringify(loadWorkspaces(localStorage).spaces) !== JSON.stringify(expected?.spaces ?? spaces)) return false;
-      if (deleting && serializeForest(loadForest(localStorage, active)) !== serializeForest(session.current.forest)) return false;
-      localStorage.setItem(WORKSPACES_KEY, JSON.stringify(next));
+      const writes = [{ key: WORKSPACES_KEY, original: localStorage.getItem(WORKSPACES_KEY), value: JSON.stringify(next) as string | null }];
       if (deleting) {
-        sessions.current.delete(active);
-        localStorage.removeItem(workspaceKey(STORAGE_KEY, active));
-        localStorage.removeItem(workspaceKey(CATALOG_KEY, active));
-      } else if (active !== next.active) sessions.current.set(active, session);
+        const saved = loadForest(localStorage, deleting.id);
+        const cached = deleting.id === active ? session : sessions.current.get(deleting.id);
+        if (cached && serializeForest(saved) !== serializeForest(cached.current.forest)) return false;
+        for (const base of [STORAGE_KEY, CATALOG_KEY]) {
+          const key = workspaceKey(base, deleting.id);
+          writes.push({ key, original: localStorage.getItem(key), value: null });
+        }
+      }
+      applyWrites(writes);
+      if (deleting) sessions.current.delete(deleting.id);
+      else if (active !== next.active) sessions.current.set(active, session);
       setIndex(next);
       return true;
     } catch { return false; }
@@ -113,7 +122,7 @@ function BrowserEditor(queue: QueueProps) {
     setReveal(null); setIndex(next); setGeneration(n => n + 1);
     tabScroll.current = 0;
   }
-  return <Editor key={generation + ':' + active} {...queue} space={{ index, restored, sessions: sessions.current, tabScroll, reveal, setReveal, update }} />;
+  return <Editor key={generation + ':' + active} {...queue} space={{ index, restored, sessions: sessions.current, tabScroll, lastClick, reveal, setReveal, update }} />;
 }
 
 function Editor({ document: host, space, panel, setPanel, queueView }: AppProps & QueueProps & { space?: BrowserSpace }) {
@@ -1062,25 +1071,10 @@ function Editor({ document: host, space, panel, setPanel, queueView }: AppProps 
         return applyQueueChanges(new Map([[source, updateNode(source.forest, project.id, node => ({ ...node, title }))]]));
       }}
       onClose={closePage} onReveal={revealFromPage} /> : <>
-    {space && !fullPage && <div className={`space-strip ${draggedId ? 'receiving' : ''}`} role="group" aria-label={t('Switch workspace')}>
-      <div className="space-tabs">
-        {space.index.spaces.map(item => item.id === spaceId
-          ? <WorkspaceSwitcher key={item.id} index={space.index} tabScroll={space.tabScroll} canDelete={!initial.error && !saveError} onUpdate={switchSpace} />
-          : <button key={item.id} data-space-id={item.id} data-name={item.name}
-            aria-label={t('Switch to {name}', { name: item.name })}
-            className={`space-tab ${dropSpace === item.id ? 'drop-space' : ''}`} title={t('Drop a subtree here to move it to {name}', { name: item.name })}
-            onKeyDown={event => {
-              if (!selectedId || event.nativeEvent.isComposing || event.keyCode === 229) return;
-              if (event.key === 'Escape') {
-                event.preventDefault(); event.stopPropagation(); setFocusRequest({ id: selectedId, edit: false });
-              } else if (event.shiftKey && event.key === 'Enter') {
-                event.preventDefault(); moveToWorkspace(selectedId, item.id);
-              }
-            }}
-            onClick={() => openSpace(item.id)}><span>{item.name}</span></button>)}
-      </div>
-      {draggedId && <span className={`space-new ${dropSpace === 'new' ? 'drop-space' : ''}`} data-space-id="new">{t('+ New workspace')}</span>}
-    </div>}
+    {space && !fullPage && <WorkspaceSwitcher index={space.index} tabScroll={space.tabScroll} lastClick={space.lastClick}
+      canDelete={!initial.error && !saveError} onUpdate={switchSpace} receiving={!!draggedId} dropSpace={dropSpace}
+      onMove={id => { if (selectedId) moveToWorkspace(selectedId, id); }}
+      onEscape={() => setFocusRequest({ id: selectedId ?? '', edit: false })} />}
     {transfer && <div className="move-feedback" role={transfer.error ? 'alert' : 'status'}>
       {transfer.error && <span>{t(transfer.error)}</span>}
       {space && destination && <>

@@ -1,6 +1,6 @@
 # Branchfold development tree
 
-Current focus: review the Gantt prototype with real projects. Check long date ranges, deadline flags and drag handles on a touch device.
+Current focus: integrate the timeline into the workspace tree and verify local time expansion and quarter-hour editing.
 
 Issues and PRs hold individual discussions. This tree tracks milestones, not Git branches or automatic authorization. See [product direction](docs/product-decisions.md) and [completed branch-1 history](docs/archive/BRANCHES_b1_v3.md).
 
@@ -147,3 +147,8 @@ Issues and PRs hold individual discussions. This tree tracks milestones, not Git
   - [x] Group tasks with explicit deadlines by workspace and project. Mark each deadline at the right edge of the due day.
   - [x] Drag either end or enter dates to change the Queue start and optional planned end independently of the deadline.
   - [x] Verify 196 tests, both builds, Firefox drag, date entry, undo and reload, and VS Code integration.
+
+- [ ] Refine workspace tabs and the Gantt timeline
+  - [x] Switch, reorder, rename, create and delete workspaces directly. Verify Firefox drag, confirmation, persistence and existing task transfers.
+  - [ ] Align the timeline with every visible tree row and support local refinement, merging periods and global scale changes.
+  - [ ] Edit and round-trip optional quarter-hour times, with existing date-only plans intact.
