@@ -84,12 +84,9 @@ export function position(axis: Timeline, tick: number) {
   const p = axis.lower[i];
   return i + (tick - p.start) / (p.end - p.start);
 }
-// A date-only deadline occupies the final visible subdivision of the day.
-// In a multi-day column retain the exact day within that column.
 export function deadlinePosition(axis: Timeline, due: number) {
-  if (due <= axis.start || due > axis.end) return;
-  const segment = axis.lower.find(p => p.end >= due)!;
-  return position(axis, (Math.max(segment.start, due - DAY) + due) / 2);
+  if (due < axis.start || due > axis.end) return;
+  return position(axis, due);
 }
 
 export function atPosition(axis: Timeline, x: number) {

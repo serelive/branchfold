@@ -482,3 +482,29 @@ it('edits and clears a planned end while retaining the deadline, schedule, tool 
   fireEvent.keyDown(end(), { key: 'z', ctrlKey: true });
   expect(loadForest(localStorage)[0].metadata?.plannedEndDate).toBe('2028-03-02');
 });
+
+it('keeps every ancestor deadline in focus and previews overlapping descendant plans while folded', () => {
+  const metadata = { queueDate: day, plannedEndDate: tomorrow };
+  const draft = { ...task('Draft'), metadata };
+  const section = { ...task('Section', [draft]), metadata: { ...metadata, deadlineDate: tomorrow } };
+  const paper = { ...task('Paper', [section]), metadata: { deadlineDate: day } };
+  saveForest(localStorage, [paper]);
+  render(<App />);
+  fireEvent.click(button('Gantt'));
+  fireEvent.change(screen.getByLabelText('Jump to date'), { target: { value: day } });
+  const row = (name: string) => screen.getByRole('treeitem', { name });
+  const previews = () => Array.from(document.querySelectorAll<HTMLElement>('[data-track="Paper"] .gantt-descendant'));
+  expect(previews()).toHaveLength(0);
+  fireEvent.click(screen.getByLabelText('Descendant intervals'));
+  expect(previews().map(el => el.title)).toEqual(['Section', 'Draft']);
+  expect(previews()[0].style.top).not.toEqual(previews()[1].style.top);
+  fireEvent.click(button('Node control Paper'));
+  expect(previews()).toHaveLength(2);
+  expect(document.querySelectorAll('.gantt-deadline')).toHaveLength(1);
+  fireEvent.click(button('Node control Paper'));
+  fireEvent.keyDown(row('Section'), { key: 'f' });
+  expect(screen.queryByRole('treeitem', { name: 'Paper' })).toBeNull();
+  expect(screen.getByRole('img', { name: 'Paper · Due ' + day })).toBeTruthy();
+  expect(screen.getByRole('img', { name: 'Section · Due ' + tomorrow })).toBeTruthy();
+  expect(loadForest(localStorage)).toEqual([paper]);
+});

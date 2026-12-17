@@ -96,7 +96,11 @@ The [outline](../web/App.tsx) renders a [timeline track](../web/GanttChart.tsx) 
 
 The [time axis](../web/timeline.ts) builds two header levels from the current date window, global scale, expanded periods and combined ranges. Each lower segment has a fixed display width. Marker placement and drag conversion use the same segment boundaries. A local calendar day contains 96 quarter-hour slots, including on daylight-saving transitions. View changes leave the task history untouched.
 
-[Schedule edits](../web/gantt.ts) preview during a drag and commit once on release. Changing the start day uses Queue placement and ranking. Changing only the time preserves the rank. The planned end and explicit deadline are independent. If a Queue edit puts the start after the end, the track flags the conflict and keeps both values.
+Each divider represents one time point shared by neighboring periods. A date-only start uses the opening boundary. An inclusive end or deadline uses the closing boundary. Explicit times retain their position within a compressed period. Holding a lower-header period for 450 ms expands it. Dragging before the hold completes still combines adjacent periods.
+
+Each deadline bar spans its owning branch. A focused subtree also renders the bars of ancestors above the focus. The optional descendant preview uses the filtered tree before folding and separates overlapping intervals into lanes. Both projections leave child metadata unchanged.
+
+[Schedule edits](../web/gantt.ts) preview during a drag and commit once on release. Drawing between two squares updates both endpoints in one history entry. Changing the start day uses Queue placement and ranking. Changing only the time preserves the rank. The planned end and explicit deadline are independent. If a Queue edit puts the start after the end, the track flags the conflict and keeps both values.
 
 ## Suggested tools
 

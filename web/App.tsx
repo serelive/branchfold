@@ -19,7 +19,7 @@ import { PreferencesProvider, useUI, type DeadlineDisplay } from './preferences'
 import EditorIcon from './EditorIcon';
 import ShortcutGuide from './ShortcutGuide';
 import SettingsPanel from './SettingsPanel';
-import { GanttHeader, GanttTrack, useTimeline } from './GanttChart';
+import { GanttDeadlines, GanttHeader, GanttTrack, useTimeline } from './GanttChart';
 import { changePlan } from './gantt';
 import GoalMap from './GoalMap';
 import { browserExport, exportNodes, previewRestore, readBackupFile } from './backup';
@@ -679,7 +679,7 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
       }
     }
     if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'z') {
-      if ((inEditor(target) || target.closest('.time-queue button, .gantt-grip')) && !annotation) {
+      if ((inEditor(target) || target.closest('.time-queue button, .gantt-lane')) && !annotation) {
         event.preventDefault(); restore(event.shiftKey ? 'redo' : 'undo');
       }
       return; // Text controls retain native undo.
@@ -894,6 +894,7 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
       return <li key={node.id} role="none" style={gantt ? { '--inset': `calc(${level - 1} * var(--indent))` } as CSSProperties : undefined} className={`branch ${preview} ${pathClass} ${level > 1 && index < pathIndex ? 'before-path' : ''}`}>
         <span className="tree-stem" aria-hidden="true" />
         <span className="tree-junction" aria-hidden="true" />
+        {gantt && <GanttDeadlines node={node} axis={timeline.axis} ancestors={level === 1 ? scopePath.slice(0, -1) : []} />}
         <div className="row-shell">
         <div role="treeitem" aria-label={label} aria-description={deadlineHint} aria-level={level} aria-selected={selectedIds.has(node.id)}
           aria-expanded={node.children.length ? !closed : undefined} data-row-id={node.id}
@@ -937,10 +938,10 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
           </span>}
         </div>
         {gantt && <GanttTrack node={node} axis={timeline.axis} today={today}
-          update={(side, value) => {
+          update={edit => {
             const source = queue.active;
             const original = findNode(source.forest, node.id);
-            if (original) applyQueueChanges(changePlan(queue.sources, { source, node: original }, side, value));
+            if (original) applyQueueChanges(changePlan(queue.sources, { source, node: original }, edit));
           }} />}
         </div>
         {node.children.length > 0 && !closed && renderNodes(node.children, level + 1, earliest)}

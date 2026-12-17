@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { DAY, dayOf, dayTick, inOrder, plan, stamp, tickOf, timeOf, type Endpoint, type Stamp } from './gantt';
+import { DAY, dayOf, dayTick, inOrder, interval, plan, type PlanEdit, stamp, tickOf, timeOf, type Endpoint, type Stamp } from './gantt';
 import { offsetDay } from './queue';
 import { adjacent, advance, atPosition, combine, deadlinePosition, initialCalendar, position, scales, snap, timeline, togglePeriod, type Calendar, type Period, type Timeline } from './timeline';
 import { useUI } from './preferences';
-import type { TaskNode } from './tree';
+import { visibleNodes, type TaskNode } from './tree';
 import './gantt.css';
 
 const width = 72;
+const holdDelay = 450;
 const xAt = (axis: Timeline, tick: number) => position(axis, tick) * width;
 const contentWidth = (axis: Timeline) => axis.lower.length * width;
 
@@ -53,7 +54,7 @@ export function useTimeline(today: string, enabled: boolean) {
 }
 
 export function GanttHeader({ view, today }: { view: ReturnType<typeof useTimeline>; today: string }) {
-  const { t, chinese } = useUI();
+  const { t, chinese, showIntervals, setShowIntervals } = useUI();
   const { calendar, axis, header, change } = view;
   const { scale, expanded } = calendar;
   const gesture = useRef<{ period: Period; x: number; y: number; moved: boolean; timer?: number } | null>(null);
@@ -94,7 +95,7 @@ export function GanttHeader({ view, today }: { view: ReturnType<typeof useTimeli
     const text = label(p);
     const compact = !upper && (p.combined || p.scale === 'Week') && p.scale !== 'Hour' && p.scale !== 'Quarter hour';
     const canToggle = p.combined || (upper ? scale > 0 : p.scale !== 'Quarter hour');
-    const action = p.combined ? 'Separate' : upper ? 'Coarser scale' : 'Expand';
+    const action = p.combined ? 'Separate' : upper ? 'Coarser scale' : 'Hold to expand';
     const hint = t(p.scale) + ' · ' + (p.scale === 'Hour' || p.scale === 'Quarter hour' ? dayOf(p.start) + ' ' : '') + text + (canToggle ? ' · ' + t(action) : '');
     const active = p.start <= dayTick(today) && p.end > dayTick(today);
     const activate = () => {
@@ -109,9 +110,9 @@ export function GanttHeader({ view, today }: { view: ReturnType<typeof useTimeli
         if (event.button !== 0 || event.isPrimary === false) return;
         skip.current = false;
         event.currentTarget.setPointerCapture?.(event.pointerId);
-        const timer = p.scale === 'Hour' ? window.setTimeout(() => {
+        const timer = !upper && !p.combined && canToggle ? window.setTimeout(() => {
           skip.current = true; reset(); activate();
-        }, 450) : undefined;
+        }, holdDelay) : undefined;
         gesture.current = { period: p, x: event.clientX, y: event.clientY, moved: false, timer };
       }}
       onPointerMove={event => {
@@ -129,7 +130,7 @@ export function GanttHeader({ view, today }: { view: ReturnType<typeof useTimeli
       }}
       onPointerCancel={reset} onLostPointerCapture={reset}
       onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); reset(); } }}
-      onClick={event => { if (!event.detail || !skip.current) activate(); }}>
+      onClick={event => { if (!event.detail || (!skip.current && (upper || p.combined))) activate(); }}>
       <span className={'task-anchor parent' + (canToggle && (!upper || p.combined) ? ' folded' : '')} />
       <span>{compact ? dayOf(p.start).slice(-2) + '–' + dayOf(p.end - 1).slice(-2) : text}</span>
     </button>;
@@ -150,6 +151,8 @@ export function GanttHeader({ view, today }: { view: ReturnType<typeof useTimeli
         <button disabled={!scale} title={t('Coarser scale')} aria-label={t('Coarser scale')} onClick={() => zoom(scale - 1, calendar.anchor)}>−</button>
         <strong>{t(scales[scale])} / {t(scales[scale + 1])}</strong>
         <button disabled={scale === 2} title={t('Finer scale')} aria-label={t('Finer scale')} onClick={() => zoom(scale + 1, calendar.anchor)}>+</button>
+        <label><input type="checkbox" checked={showIntervals} onChange={e => setShowIntervals(e.target.checked)} />
+          {t('Descendant intervals')}</label>
       </div>
     </div>
     <div className="time-header" ref={header}>
@@ -163,15 +166,53 @@ export function GanttHeader({ view, today }: { view: ReturnType<typeof useTimeli
   </div>;
 }
 
+// A branch owns its deadline line, so row height, folds and reordering
+// determine its vertical extent without measuring or duplicating child rows.
+export function GanttDeadlines({ node, axis, ancestors }: { node: TaskNode; axis: Timeline; ancestors: TaskNode[] }) {
+  const { t } = useUI();
+  const bars = [node, ...ancestors].flatMap(owner => {
+    const { due, start, end } = plan(owner);
+    if (!due) return [];
+    const tick = dayTick(due) + DAY;
+    const point = deadlinePosition(axis, tick);
+    if (point === undefined) return [];
+    const late = (start && tickOf(start, 'start') >= tick) || (end && tickOf(end, 'end') > tick);
+    return <div key={owner.id} className={'gantt-deadline' + (late ? ' late' : '')}
+      aria-label={owner.title + ' · ' + t('Due {day}', { day: due })} role="img"
+      style={{ left: point * width }} />;
+  });
+  return bars.length ? <div className="gantt-deadlines">{bars}</div> : null;
+}
+
+function descendantIntervals(node: TaskNode, axis: Timeline, close: boolean) {
+  const spans = visibleNodes(node.children, new Set()).flatMap(child => {
+    const { start, end } = plan(child);
+    if (!start || !end) return [];
+    const a = tickOf(start, 'start'), b = tickOf(end, 'end');
+    if (b <= a || b <= axis.start || a >= axis.end) return [];
+    return [{ child, left: xAt(axis, a), right: xAt(axis, b) }];
+  });
+  // Share a lane for disjoint intervals. Keep overlaps individually visible.
+  const ends: number[] = [];
+  const bars = spans.sort((a, b) => a.left - b.left).map(({ child, left, right }) => {
+    const free = ends.findIndex(end => end + 6 <= left);
+    const lane = free < 0 ? ends.length : free;
+    ends[lane] = right;
+    return <div key={child.id} title={child.title} className="gantt-descendant"
+      style={{ left, width: right - left, top: `calc(50% + ${(close ? 24 : 14) + lane * 5}px)` }} />;
+  });
+  return { bars, height: (close ? 46 : 26) + ends.length * 10 };
+}
+
 type TrackProps = {
   node: TaskNode;
   axis: Timeline;
   today: string;
-  update: (side: Endpoint, value?: Stamp) => void;
+  update: (edit: PlanEdit) => void;
 };
 
 export function GanttTrack({ node, axis, today, update }: TrackProps) {
-  const { t } = useUI();
+  const { t, showIntervals } = useUI();
   const title = node.title || t('Untitled task');
   const original = plan(node);
   const [preview, setPreview] = useState<{ side: Endpoint; value: Stamp }>();
@@ -183,7 +224,6 @@ export function GanttTrack({ node, axis, today, update }: TrackProps) {
   const date = start?.date ?? end?.date ?? due;
   const startTick = start && tickOf(start, 'start');
   const endTick = end && tickOf(end, 'end');
-  const dueTick = due ? dayTick(due) + DAY : undefined;
   const left = startTick ?? (endTick !== undefined ? endTick - (end?.time ? 0 : DAY) : date ? dayTick(date) : undefined);
   const right = endTick ?? (left !== undefined ? left + (start?.time ? 0 : DAY) : undefined);
   const show = (tick: number) => tick >= axis.start && tick <= axis.end;
@@ -193,25 +233,29 @@ export function GanttTrack({ node, axis, today, update }: TrackProps) {
   const x = (tick: number) => xAt(axis, tick);
   const begin = typeof left === 'number' ? x(left) : 0;
   const finish = right === undefined ? 0 : x(right);
-  const duePosition = dueTick === undefined ? undefined : deadlinePosition(axis, dueTick);
-  const dueX = duePosition === undefined ? undefined : duePosition * width;
-  // Timed grips sit on their instant. Untimed grips sit just inside the
-  // calendar day. Separate nearby handles without changing their drag origin.
-  let gripStart = begin + (start?.time ? 0 : 13);
-  let gripEnd = finish - (end?.time ? 0 : 13);
-  if (gripEnd - gripStart < 26 && finish >= begin) {
-    const center = (begin + finish) / 2;
-    gripStart = center - 13;
-    gripEnd = center + 13;
+  const close = left !== undefined && right !== undefined && Math.abs(finish - begin) < 23;
+  const descendants = useMemo(() => showIntervals && node.children.length ? descendantIntervals(node, axis, close) : null,
+    [node, axis, showIntervals, close]);
+  const drawing = useRef<{ id: number; index: number; x: number; y: number; timer: number; ready: boolean } | null>(null);
+  const [range, setRange] = useState<[number, number]>();
+  function stopDrawing() {
+    clearTimeout(drawing.current?.timer);
+    drawing.current = null;
+    setRange(undefined);
   }
-  if (dueX !== undefined) {
-    if (Math.abs(gripStart - dueX) < 12) gripStart = dueX - 13;
-    if (Math.abs(gripEnd - dueX) < 12) gripEnd = dueX + 13;
+  useEffect(() => {
+    stopDrawing();
+    return () => clearTimeout(drawing.current?.timer);
+  }, [axis]);
+  function targetIndex(event: PointerEvent) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const track = event.currentTarget.parentElement!.getBoundingClientRect();
+    if (event.clientY < rect.top || event.clientY > rect.bottom || event.clientX < track.left || event.clientX > track.right) return;
+    const index = Math.round((event.clientX - rect.left) / width);
+    if (index >= 0 && index <= axis.lower.length) return index;
   }
-  if (gripStart < 12) gripStart = 12;
-  if (gripEnd > contentWidth(axis) - 12) gripEnd = contentWidth(axis) - 12;
-  const barStart = left !== undefined && left < axis.start ? 0 : gripStart;
-  const barEnd = right !== undefined && right > axis.end ? contentWidth(axis) : gripEnd;
+  const boundary = (index: number) => axis.lower[index]?.start ?? axis.end;
+  const drawHint = t('Hold and drag to another square to set an interval');
   function cancel() { drag.current = null; setPreview(undefined); }
   function edit(side: Endpoint, rect: DOMRect, date: string) {
     setField({ side, x: rect.left, y: rect.bottom + 3, value: original[side] ?? { date } });
@@ -225,17 +269,19 @@ export function GanttTrack({ node, axis, today, update }: TrackProps) {
   function valid(side: Endpoint, value: Stamp) {
     return side === 'start' ? inOrder(value, original.end) : inOrder(original.start, value);
   }
+  function updateSide(side: Endpoint, value?: Stamp) { update({ [side]: value }); }
   function grip(side: Endpoint, tick: number, pos: number) {
     if (!show(tick)) return null;
     const value = original[side];
     const fallback = value ?? { date: date! };
     return <button className={'drag-handle gantt-grip ' + side + (value ? ' set' : '')}
-      aria-label={label(side)} title={label(side) + (value ? ' · ' + read(value) : '')} style={{ left: pos }}
+      aria-label={label(side)} title={label(side) + (value ? ' · ' + read(value) : '')} style={{ left: pos, top: close ? (side === 'start' ? 'calc(50% - 10px)' : 'calc(50% + 10px)') : undefined }}
       onFocus={event => {
         const header = event.currentTarget.closest('.tree-scroll')?.querySelector<HTMLElement>('.time-header');
         if (!header || drag.current) return;
-        if (pos < header.scrollLeft + 12 || pos > header.scrollLeft + header.clientWidth - 12) {
-          header.scrollLeft = pos - header.clientWidth / 2;
+        const center = pos + event.currentTarget.parentElement!.offsetLeft;
+        if (center < header.scrollLeft + 12 || center > header.scrollLeft + header.clientWidth - 12) {
+          header.scrollLeft = center - header.clientWidth / 2;
         }
       }}
       onPointerDown={event => {
@@ -252,19 +298,19 @@ export function GanttTrack({ node, axis, today, update }: TrackProps) {
         const next = moved(event);
         if (next && drag.current) {
           if (Math.abs(event.clientX - drag.current.origin) < 3) edit(side, event.currentTarget.getBoundingClientRect(), fallback.date);
-          else if (valid(side, next)) update(side, next);
+          else if (valid(side, next)) updateSide(side, next);
         }
         cancel();
       }}
       onLostPointerCapture={cancel} onPointerCancel={cancel}
       onKeyDown={event => {
         if (event.key === 'Escape' && drag.current) { event.stopPropagation(); cancel(); }
-        if (event.key === 'Delete' || event.key === 'Backspace') { event.preventDefault(); update(side); }
+        if (event.key === 'Delete' || event.key === 'Backspace') { event.preventDefault(); updateSide(side); }
         if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
           event.preventDefault();
           const by = event.key === 'ArrowLeft' ? -1 : 1;
           const tick = tickOf(fallback, side) + by;
-          update(side, event.shiftKey ? { date: dayOf(tick), time: timeOf(tick) }
+          updateSide(side, event.shiftKey ? { date: dayOf(tick), time: timeOf(tick) }
             : { ...fallback, date: offsetDay(fallback.date, by) });
         }
       }}
@@ -272,26 +318,58 @@ export function GanttTrack({ node, axis, today, update }: TrackProps) {
       <span className={'task-anchor parent' + (value ? ' folded' : '')} />
     </button>;
   }
-  const late = dueTick !== undefined && ((startTick !== undefined && startTick >= dueTick) || (endTick !== undefined && endTick > dueTick));
   const conflict = !inOrder(start, end);
   const details = [start && label('start') + ' · ' + read(start), end && label('end') + ' · ' + read(end),
     due && t('Due {day}', { day: due }), conflict && t('End precedes start')].filter(Boolean).join(' · ');
-  return <div className="gantt-track" data-track={node.id} title={details}>
-    <div className="gantt-lane" style={{ width: contentWidth(axis) }}>
-      {axis.lower.map((p, i) => {
-        const center = width * (i + .5);
-        if ((line && barStart <= center && center <= barEnd) ||
-            (date && (Math.abs(gripStart - center) < 13 || Math.abs(gripEnd - center) < 13)) ||
-            (duePosition !== undefined && Math.floor(duePosition) === i)) return null;
-        return <i className="gantt-dot" key={p.start} style={{ left: center }} />;
+  return <div className="gantt-track" data-track={node.id} title={details} style={{ minHeight: Math.max(42, descendants?.height ?? 0) }}>
+    <div className="gantt-lane" style={{ width: contentWidth(axis) }} tabIndex={-1}
+      onContextMenu={event => { if (drawing.current) event.preventDefault(); }}
+      onKeyDown={event => { if (event.key === 'Escape' && drawing.current) { event.stopPropagation(); stopDrawing(); } }}
+      onPointerDown={event => {
+        const point = (event.target as HTMLElement).dataset.point;
+        if (point === undefined || event.button !== 0 || event.isPrimary === false) return;
+        const index = Number(point);
+        event.currentTarget.focus({ preventScroll: true });
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+        const timer = window.setTimeout(() => {
+          if (!drawing.current) return;
+          drawing.current.ready = true;
+          setRange([index, index]);
+        }, holdDelay);
+        drawing.current = { id: event.pointerId, index, x: event.clientX, y: event.clientY, timer, ready: false };
+      }}
+      onPointerMove={event => {
+        const d = drawing.current;
+        if (!d || d.id !== event.pointerId) return;
+        if (d.ready) setRange([d.index, targetIndex(event) ?? d.index]);
+        else if (Math.hypot(event.clientX - d.x, event.clientY - d.y) > 5) stopDrawing();
+      }}
+      onPointerUp={event => {
+        const d = drawing.current;
+        if (!d || d.id !== event.pointerId) return;
+        const target = targetIndex(event);
+        if (d.ready && target !== undefined && target !== d.index) {
+          update(interval(boundary(d.index), boundary(target)));
+        }
+        stopDrawing();
+      }}
+      onLostPointerCapture={stopDrawing} onPointerCancel={stopDrawing}>
+      {Array.from({ length: axis.lower.length + 1 }, (_, i) => {
+        const point = width * i;
+        if (!range && ((line && begin <= point && point <= finish) ||
+            (left !== undefined && show(left) && Math.abs(begin - point) < 10) ||
+            (right !== undefined && show(right) && Math.abs(finish - point) < 10))) return null;
+        if (range && Math.min(...range) < i && i < Math.max(...range)) return null;
+        return <i className="gantt-dot" key={i} data-point={i} title={drawHint} style={{ left: point }} />;
       })}
-      {line && finish > begin && <div className="gantt-bar" style={{ left: barStart, width: barEnd - barStart }} />}
-      {dueX !== undefined && <div className={'gantt-deadline' + (late ? ' late' : '')}
-        title={t('Due {day}', { day: due! })} style={{ left: dueX }} />}
-      {typeof left === 'number' && right !== undefined && <>
-        {grip('start', left, gripStart)}{grip('end', right, gripEnd)}
+      {descendants?.bars}
+      {range ? <div className="gantt-bar drawing" style={{ left: Math.min(...range) * width, width: Math.abs(range[1] - range[0]) * width }} /> : <>
+        {line && finish > begin && <div className="gantt-bar" style={{ left: begin, width: finish - begin }} />}
+        {left !== undefined && right !== undefined && <>
+          {grip('start', left, begin)}{grip('end', right, finish)}
+        </>}
+        {preview && <output style={{ left: preview.side === 'start' ? begin : finish }}>{read(preview.value)}</output>}
       </>}
-      {preview && <output style={{ left: preview.side === 'start' ? gripStart : gripEnd }}>{read(preview.value)}</output>}
     </div>
     <button className={'gantt-add' + (conflict ? ' danger' : '')} title={t('Edit dates for {title}', { title })}
       aria-label={t('Edit dates for {title}', { title })} onClick={event => {
@@ -302,7 +380,7 @@ export function GanttTrack({ node, axis, today, update }: TrackProps) {
       style={{ left: Math.max(6, Math.min(field.x, innerWidth - 298)), top: Math.max(6, Math.min(field.y, innerHeight - 192)) }}
       onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setField(undefined); }}
       onKeyDown={event => { event.stopPropagation(); if (event.key === 'Escape') setField(undefined); }}
-      onSubmit={event => { event.preventDefault(); update(field.side, field.value); setField(undefined); }}>
+      onSubmit={event => { event.preventDefault(); updateSide(field.side, field.value); setField(undefined); }}>
       <div>{(['start', 'end'] as const).map(side =>
         <button type="button" key={side} aria-pressed={field.side === side}
           onClick={() => setField({ ...field, side, value: original[side] ?? { date: field.value.date } })}>{t(side === 'start' ? 'Start' : 'End')}</button>)}</div>
@@ -314,7 +392,7 @@ export function GanttTrack({ node, axis, today, update }: TrackProps) {
       </div>
       {!valid(field.side, field.value) && <span className="danger">{t('End precedes start')}</span>}
       <div>
-        <button type="button" disabled={!original[field.side]} onClick={() => { update(field.side); setField(undefined); }}>{t('Clear')}</button>
+        <button type="button" disabled={!original[field.side]} onClick={() => { updateSide(field.side); setField(undefined); }}>{t('Clear')}</button>
         <button type="button" onClick={() => setField(undefined)}>{t('Cancel')}</button>
         <button className="primary" disabled={!valid(field.side, field.value)}>{t('Save')}</button>
       </div>

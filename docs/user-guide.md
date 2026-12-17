@@ -90,19 +90,27 @@ Choose **Gantt** beside **Queue** to open a timeline alongside the active worksp
 
 ### Schedule a task
 
-Hover over a timeline row and choose **+** or **…**, or click a circular handle. Choose **Start** or **End**, enter a date and optionally a local time in 15-minute steps, then **Save**. Repeat for the other endpoint. Leave the time blank for a whole-day boundary.
+Each square lines up with a divider in the lower header. **Hold a square until a circle appears, then drag to another square on the same row.** Drag in either direction. Releasing sets the Queue start and planned end together, replacing any previous interval. Press **Escape** to cancel or **Ctrl+Z** to undo both changes.
+
+For a single day, drag from the divider immediately before that date to the one immediately after it. For a shorter interval, expand the day and hour first.
+
+To enter dates directly, hover over a timeline row and choose **+** or **…**, or click a circular handle. Choose **Start** or **End**, enter a date and optionally a local time in 15-minute steps, then **Save**. Repeat for the other endpoint. Leave the time blank for a whole-day boundary.
 
 - Drag the left circle to change the start in **Queue**. Clearing the start removes the Queue entry.
 - Drag the right circle to change the optional planned end. A pale circle marks an unset endpoint. A green line joins the two dates.
 - With a circle focused, press **←** or **→** to move one day. Hold **Shift** to move 15 minutes. Press **Delete** to clear that endpoint.
 
-A rectangle marks the task’s own deadline. It turns red if the plan runs late. Change the due date in **Deadlines**. If moving a task in Queue puts its start after its planned end, choose **!** on the row to correct either date.
+A **brown bar** at the end of a due day spans the task and its visible descendants. Nested deadlines each have their own bar. A red cap indicates that the task’s plan runs late. Change the due date in **Deadlines**.
+
+Enable **Descendant intervals** to see smaller lines below each ancestor’s plan. Hover over a line to identify the task. Folding a branch keeps these lines visible. The option starts off and Branchfold remembers your choice locally.
+
+If moving a task in Queue puts its start after its planned end, choose **!** on the row to correct either date.
 
 ### Explore the timeline
 
 The upper header starts with weeks and the lower header with days. Use **Shift + wheel** to scroll horizontally. Scroll over the upper header for larger jumps. Use the date field, arrows or **Today** to move to another date.
 
-- Click a day in the lower header to see its hours. Click or hold an hour to see four quarter hours. Expand several periods independently. Use **×** beside an expanded period to collapse it.
+- Long-press a day in the lower header to see its hours. Long-press an hour to see four quarter hours. With the keyboard, focus a period and press **Enter**. Expand several periods independently. Use **×** beside an expanded period to collapse it.
 - Drag a period onto a neighboring period of the same scale in the same header to combine them. Click the combined period to separate them.
 - Click an upper period or **−** to change the whole timeline to months and weeks, then years and months. Use **+** to return to a finer scale. Changing the global scale clears local expansions and combinations.
 

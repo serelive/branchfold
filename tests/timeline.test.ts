@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { DAY, changePlan, dayTick, inOrder, plan, stamp, tickOf } from '../web/gantt';
+import { DAY, changePlan, dayTick, interval, inOrder, plan, stamp, tickOf } from '../web/gantt';
 import { adjacent, atPosition, combine, deadlinePosition, initialCalendar, position, snap, timeline, togglePeriod } from '../web/timeline';
 import { exportMarkdown, importMarkdown } from '../web/markdown';
 import { placeInQueue } from '../web/queue';
@@ -23,7 +23,7 @@ it('refines independent days and nested hours without disturbing the rest of the
   expect(mixed.lower.filter(p => p.scale === 'Hour')).toHaveLength(47);
   expect(position(mixed, day.start + 37)).toBe(index + 10);
   expect(snap(mixed, index + 10, 'start')).toEqual({ date, time: '09:15' });
-  expect(deadlinePosition(mixed, day.end)).toBe(index + 26.5);
+  expect(deadlinePosition(mixed, day.end)).toBe(index + 27);
   expect(timeline(togglePeriod(view, day)).lower[index]).toEqual(day);
   expect(togglePeriod(view, day).expanded).toEqual([axis.lower[index + 1]]);
 });
@@ -36,7 +36,7 @@ it('combines only compatible neighbors and recovers the original timeline', () =
   const mixed = timeline(view);
   expect(mixed.lower).toHaveLength(axis.lower.length - 1);
   expect(position(mixed, day.end)).toBe(index + .5);
-  expect(deadlinePosition(mixed, day.end)).toBe(index + .25);
+  expect(deadlinePosition(mixed, day.end)).toBe(index + .5);
   expect(atPosition(mixed, index + .75)).toBe(day.end + DAY / 2);
   expect(timeline(togglePeriod(view, mixed.lower[index]))).toEqual(axis);
   expect(timeline(combine(calendar, axis.upper[0], axis.upper[1])).upper).toHaveLength(5);
@@ -68,7 +68,7 @@ it('round-trips optional times with Queue and unrelated metadata and clears a re
   const source = { forest: original };
   const start = { date, time: '08:15' }, end = { date, time: '17:45' };
   for (const side of ['start', 'end'] as const) {
-    const changes = changePlan([source], { source, node: source.forest[0] }, side, side === 'start' ? start : end);
+    const changes = changePlan([source], { source, node: source.forest[0] }, { [side]: side === 'start' ? start : end });
     source.forest = changes.get(source)!;
   }
   const md = exportMarkdown(source.forest);
@@ -79,10 +79,25 @@ it('round-trips optional times with Queue and unrelated metadata and clears a re
     expect(node.metadata?.note).toBe('keep');
   }
   const entry = { source, node: source.forest[0] };
-  expect(changePlan([source], entry, 'end', { date, time: '08:12' }).size).toBe(0);
+  expect(changePlan([source], entry, { end: { date, time: '08:12' } }).size).toBe(0);
   const moved = placeInQueue([entry], [], { day: '2028-02-28' }).get(source)!;
   expect(moved[0].metadata?.queueTime).toBe(start.time);
   const removed = placeInQueue([entry], []).get(source)!;
   expect(removed[0].metadata?.queueTime).toBeUndefined();
   expect(plan(removed[0]).end).toEqual(end);
+});
+
+it('maps shared boundaries to inclusive dates and replaces an old plan in one edit', () => {
+  const node = importMarkdown('- [ ] Plan <!--branchfold:{"plannedEndDate":"2027-12-01","deadlineDate":"2028-03-01"}-->')[0];
+  const source = { forest: [node] };
+  const edit = interval(day.end, day.start);
+  expect(edit).toEqual({ start: { date }, end: { date } });
+  const changed = changePlan([source], { source, node }, edit).get(source)!;
+  expect(plan(changed[0])).toEqual({ ...edit, due: '2028-03-01' });
+  expect(changed[0].metadata?.queueOrder).toBe(1);
+  expect(interval(day.start + 37, day.start + 39)).toEqual({
+    start: { date, time: '09:15' }, end: { date, time: '09:45' }
+  });
+  expect(interval(day.end - 1, day.end)).toEqual({ start: { date, time: '23:45' }, end: { date } });
+  expect(interval(day.end, day.end + 1).start).toEqual({ date: '2028-03-01' });
 });

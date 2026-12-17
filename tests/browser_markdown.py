@@ -742,6 +742,25 @@ print('PASS: Gantt alignment, dragging, time entry, undo and Queue dates')
 saved_plan=stored()
 def daycell(n):
  return '.time-lower [data-date="'+iso(n)+'"][data-scale="Day"]'
+def link_points(selector,a,b,hold=600):
+ def point(index):
+  return js("""const i=document.querySelector(arguments[1]).dataset.period;
+  return document.querySelector(arguments[0]+' [data-point="'+i+'"]')""",selector,daycell(index) if isinstance(index,int) else index)
+ pointer_actions([{'type':'pointerMove','origin':point(a),'x':0,'y':0},{'type':'pointerDown','button':0},
+   {'type':'pause','duration':hold},{'type':'pointerMove','origin':point(b),'duration':150,'x':0,'y':0},{'type':'pointerUp','button':0}])
+project='[data-track="Workshop"]'
+link_points(project,1,3,0)
+assert stored()==saved_plan
+link_points(project,3,1)
+assert stored()[0]['metadata']=={'queueDate':iso(1),'queueOrder':first_plan()['queueOrder']+1,'plannedEndDate':iso(2)}, stored()[0]
+assert js("""const rect=s=>document.querySelector(s).getBoundingClientRect();
+const start=rect('[data-track="Workshop"] .gantt-grip.start'), end=rect('[data-track="Workshop"] .gantt-grip.end');
+return Math.abs(start.x+start.width/2-rect(arguments[0]).left)<1 && Math.abs(end.x+end.width/2-rect(arguments[1]).right)<1""",daycell(1),daycell(2))
+keys(('\ue009','z'))
+assert stored()==saved_plan
+click('.time-controls input[type=checkbox]')
+assert js("""return document.querySelectorAll('[data-track="Workshop"] .gantt-descendant').length""")==1
+print('PASS: divider alignment, short drag cancellation, reverse square drawing, atomic undo and descendant intervals')
 def wheel(selector,delta):
  return js('''const strip=document.querySelector('.time-header'), x=strip.scrollLeft;
  document.querySelector(arguments[0]).dispatchEvent(new WheelEvent('wheel',{shiftKey:true,deltaY:arguments[1],cancelable:true,bubbles:true}));
@@ -757,12 +776,20 @@ assert js('return document.querySelectorAll(".time-lower .period").length===41')
 click('.time-lower [data-combined]')
 assert not js('return document.querySelector(".time-lower [data-combined]")')
 click(daycell(1))
+assert not js('return document.querySelector("[data-scale=Hour]")')
+pointer_actions([{'type':'pointerMove','origin':js('return document.querySelector(arguments[0])',daycell(1)),'x':0,'y':0},
+ {'type':'pointerDown','button':0},{'type':'pause','duration':620},{'type':'pointerUp','button':0}])
 wait('document.querySelectorAll("[data-scale=Hour]").length===24')
 pointer_actions([{'type':'pointerMove','origin':js('return document.querySelectorAll("[data-scale=Hour]")[2]'),'x':0,'y':0},
  {'type':'pointerDown','button':0},{'type':'pause','duration':620},{'type':'pointerUp','button':0}])
 wait(r'document.querySelectorAll("[data-scale=Hour]").length===23 && document.querySelectorAll("[data-scale=\"Quarter hour\"]").length===4')
 aligned(7)
 (ARTIFACTS/'gantt-detail.png').write_bytes(base64.b64decode(req('/screenshot')))
+assert stored()==saved_plan
+link_points(project,'.time-lower [data-scale="Quarter hour"][title*="02:15"]','.time-lower [data-scale="Quarter hour"][title*="02:45"]')
+drawn=stored()[0]['metadata']
+assert drawn['queueTime']=='02:15' and drawn['plannedEndTime']=='02:45' and drawn['plannedEndDate']==drawn['queueDate']==iso(1),drawn
+button('Undo')
 assert stored()==saved_plan
 resize_bar('.gantt-grip.start',1.5)
 assert first_plan()['queueTime']=='01:30',first_plan()
@@ -789,15 +816,18 @@ print('PASS: local day and quarter expansion, scale transitions, merging, Shift 
 branch=plan('Draft',2,0,1)
 for n in range(9):
  branch=dict(task('Level '+str(n),branch),tools=['Notion','VSCode','ChatGPT'])
+branch['metadata']={'deadlineDate':iso(4)}
 load([branch]+[task('Extra '+str(i)) for i in range(20)])
 click('.gantt-trigger')
 aligned(30)
 js('document.querySelector(".tree-scroll").scrollTop=145')
 aligned(30)
-assert js('''const r=document.querySelector('[data-track="Draft"] .gantt-deadline').getBoundingClientRect();
+assert js('''const [parent,r]=[...document.querySelectorAll('.gantt-deadline')].map(e=>e.getBoundingClientRect());
+const top=document.querySelector('.gantt-track').getBoundingClientRect();
+if (Math.abs(parent.top-top.top)>1 || parent.bottom<r.bottom || Math.abs(parent.right-r.right-144)>1) return false;
 const b=document.querySelector('[data-track="Draft"]').getBoundingClientRect();
 const d=document.querySelector('.time-lower [data-date="'+arguments[0]+'"]').getBoundingClientRect();
-return Math.abs(r.x+r.width/2-d.x-d.width/2)<1 && Math.abs(r.y+r.height/2-b.y-b.height/2)<1''',iso(2))
+return Math.abs(r.x+r.width/2-d.right)<1 && Math.abs(r.y+r.height/2-b.y-b.height/2)<1''',iso(2))
 for size in (360,600,820,1200):
  req('/window/rect',{'width':size,'height':800})
  aligned(30)

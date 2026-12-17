@@ -1,6 +1,6 @@
 # Branchfold development tree
 
-Current focus: review the integrated timeline with real project trees and touch input.
+Current focus: try drawing Gantt intervals and reading nested deadlines on touch devices.
 
 Issues and PRs hold individual discussions. This tree tracks milestones, not Git branches or automatic authorization. See [product direction](docs/product-decisions.md) and [completed branch-1 history](docs/archive/BRANCHES_b1_v3.md).
 
@@ -153,3 +153,8 @@ Issues and PRs hold individual discussions. This tree tracks milestones, not Git
   - [x] Align the timeline with every visible tree row and support local refinement, merging periods and global scale changes.
   - [x] Edit and round-trip optional quarter-hour times, with existing date-only plans intact.
   - [x] Verify 200 tests, TypeScript, both builds, Firefox interactions and deep row alignment, and VS Code integration.
+
+- [x] Refine [Gantt time points and intervals](docs/user-guide.md#schedule-a-task)
+  - [x] Align squares and handles with period boundaries. Long-press a period to expand or a square to start drawing.
+  - [x] Save both endpoints in one edit and show optional descendant intervals and subtree deadline bars.
+  - [x] Verify 202 tests, both builds, Firefox drawing and keyboard undo, nested deadline alignment and VS Code integration.

@@ -53,7 +53,7 @@ An ordinary task needs only `- [ ] Title` or `- [x] Title`. Branchfold writes tw
 
 **Queue.** Branchfold groups dated tasks at display time. Empty day headings and descendants shown for context take no extra lines in the file. A missing rank counts as zero. Ties follow workspace order, then outline order. Unscheduling clears the start date, start time and rank while keeping the tag and planned end. Checking a queued item updates its original checkbox.
 
-**Gantt times.** Use minutes `00`, `15`, `30` or `45`. Each time belongs to its date and clears with it. **Include queue** exports both endpoints and their times in Markdown and JSON. **Include deadlines** controls the separate date-only deadline.
+**Gantt times.** Use minutes `00`, `15`, `30` or `45`. Each time belongs to its date and clears with it. When drawing a plan, the divider between December 18 and 19 means the end of December 18 for a right endpoint or the start of December 19 for a left endpoint. **Include queue** exports both endpoints and their times in Markdown and JSON. **Include deadlines** controls the separate date-only deadline.
 
 **Visibility.** Archiving or hiding keeps the branch in place, including any scheduled entries. Reopening the item in Branchfold clears its mark. The two **Finished work** filters are local preferences. Choosing **Hide all** leaves the saved marks unchanged.
 
