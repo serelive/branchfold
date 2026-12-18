@@ -94,16 +94,16 @@ Each square lines up with a divider in the lower header. **Hold a square until a
 
 For a single day, drag from the divider immediately before that date to the one immediately after it. For a shorter interval, expand the day and hour first.
 
-To enter dates directly, hover over a timeline row and choose **+** or **…**, or click a circular handle. Choose **Start** or **End**, enter a date and optionally a local time in 15-minute steps, then **Save**. Repeat for the other endpoint. Leave the time blank for a whole-day boundary.
+To enter dates directly, hover over a timeline row and choose **+** or **…**. Choose **Start** or **End**, enter a date and optionally a local time in 15-minute steps, then **Save**. Repeat for the other endpoint. Leave the time blank for a whole-day boundary.
 
-- Drag the left circle to change the start in **Queue**. Clearing the start removes the Queue entry.
-- Drag the right circle to change the optional planned end. Each circle represents a date you set. A green line joins the two dates.
-- With a circle focused, press **←** or **→** to move one day. Hold **Shift** to move 15 minutes. Press **Delete** to clear that endpoint.
-- Click the green line or focus either circle and press **Backspace** to clear both dates and remove the Queue entry. The task and deadline stay in place. **Ctrl+Z** restores the interval.
+- Click a circle to select one endpoint. Drag the left circle to change the Queue start or the right circle to change the planned end.
+- Click the green line to select the whole interval. Drag it from anywhere along the line to move both endpoints together. The duration and deadline stay fixed.
+- Press **←** or **→** to move the selection by one day. Hold **Shift** to move it by 15 minutes.
+- Press **Delete** on a selected circle to clear that endpoint. Press **Backspace** on the line or either circle to clear both dates. Clearing the start removes the Queue entry. **Ctrl+Z** undoes the change.
 
-The **full-height brown line** marks the start of the current period in the lower header. It usually marks the start of today. Choose **Today** to bring it back into view.
+The **full-height green double line** marks the start of the current period in the lower header. It usually marks the start of today. Choose **Today** to bring it back into view.
 
-A **brown bar** at the end of a due day spans the task and its visible descendants. A deadline alone adds no planning circles. Nested deadlines each have their own bar. A red cap indicates that the task’s plan runs late. Change the due date in **Deadlines**.
+A **brown double line** at the end of a due day spans the task and its visible descendants. A deadline alone adds no planning circles. Each nested deadline has its own marker. A red cap indicates that the task’s plan runs late. Change the due date in **Deadlines**.
 
 Enable **Descendant intervals** to see smaller lines below each ancestor’s plan. Hover over a line to identify the task. Folding a branch keeps these lines visible. The option starts off and Branchfold remembers your choice locally.
 

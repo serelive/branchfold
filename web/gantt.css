@@ -66,11 +66,20 @@ main.with-gantt { max-width: 1580px; }
 .gantt-dot::before { content: ''; width: 5px; height: 5px; background: var(--leaf); }
 .gantt-dot:hover::before { background: var(--path); box-shadow: 0 0 0 4px var(--handle-hover); }
 .gantt-deadlines { position: absolute; inset: 0 0 6px auto; width: var(--timeline); overflow: clip; pointer-events: none; }
-.gantt-current, .gantt-deadline { position: absolute; height: 100%; width: 3px; background: var(--flag); transform: translateX(calc(var(--pan) + var(--gutter) - 50%)); }
-.gantt-deadline.late::before { content: ''; position: absolute; top: 0; left: -2px; width: 7px; height: 4px; background: var(--danger); }
+.gantt-current, .gantt-deadline { position: absolute; height: 100%; width: 6px; border-inline: 2px solid var(--flag); transform: translateX(calc(var(--pan) + var(--gutter) - 50%)); }
+.gantt-current { border-color: var(--path); }
+.gantt-deadline.late::before { content: ''; position: absolute; top: 0; left: -3px; width: 8px; height: 4px; background: var(--danger); }
 .gantt-bar, .gantt-descendant { height: 3px; background: var(--path); transform: translateY(-50%); }
-button.gantt-bar { padding: 0; border: 0; border-radius: 0; }
+button.gantt-bar { padding: 0; border: 0; border-radius: 0; touch-action: none; cursor: grab; }
+button.gantt-bar:active { cursor: grabbing; }
+.gantt-grip:focus { outline: none; }
+.gantt-grip:focus .task-anchor, .gantt-bar:focus ~ .gantt-grip .task-anchor {
+  background: var(--path); box-shadow: 0 0 0 3px var(--handle-hover);
+}
 button.gantt-bar::after { content: ''; position: absolute; inset: -9px 0; }
+/* Leave the middle of a short interval selectable between staggered grips. */
+button.gantt-bar.compact { z-index: 2; }
+button.gantt-bar.compact::after { inset: -4px -7px; }
 button.gantt-bar:is(:hover, :focus) { box-shadow: 0 0 0 2px var(--path); }
 button.gantt-bar:focus { outline: 2px solid var(--guide); outline-offset: 2px; }
 .gantt-bar.drawing { pointer-events: none; z-index: 1; }

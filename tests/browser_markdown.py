@@ -717,6 +717,14 @@ def current_line():
  line.bottom>=tracks[tracks.length-1].getBoundingClientRect().bottom-1''')
 aligned(5)
 current_line()
+assert js("""const root=getComputedStyle(document.documentElement);
+return [['.gantt-current','--path'],['.gantt-deadline','--flag']].every(([sel,key])=>{
+ const marker=getComputedStyle(document.querySelector(sel)), probe=document.createElement('span');
+ probe.style.color=root.getPropertyValue(key);document.body.append(probe);
+ const color=getComputedStyle(probe).color;probe.remove();
+ return marker.borderLeftColor===color && marker.borderRightColor===color && marker.borderLeftWidth==='2px'
+ && marker.borderRightWidth==='2px' && parseFloat(marker.width)>4;
+})""")
 assert not js('''return document.querySelector('[data-track="Send invitations"] .gantt-grip, [data-track="Review slides"] .gantt-grip.end')''')
 (ARTIFACTS/'gantt.png').write_bytes(base64.b64decode(req('/screenshot')))
 click('[data-row-id="Thesis"] .node-control')
@@ -738,6 +746,13 @@ assert first_plan()['plannedEndDate']==iso(3) and first_plan()['deadlineDate']==
 button('Undo')
 assert first_plan()['plannedEndDate']==iso(4) and first_plan()['queueDate']==iso(1)
 click('.gantt-grip.end')
+assert js('return document.activeElement.matches(".gantt-grip.end") && !document.querySelector(".gantt-field")')
+keys('\ue014')
+assert first_plan()['plannedEndDate']==iso(5) and first_plan()['queueDate']==iso(1)
+keys(('\ue009','z'))
+assert first_plan()['plannedEndDate']==iso(4)
+click('[data-track="Draft abstract"] .gantt-add')
+click('.gantt-field button:nth-child(2)')
 wait('document.querySelector(".gantt-field input")')
 js('''for(const [type,value] of [['date',arguments[0]],['time','16:45']]){
  const input=document.querySelector('.gantt-field input[type='+type+']');
@@ -747,7 +762,25 @@ click('.gantt-field .primary')
 assert first_plan()['plannedEndDate']==iso(5) and first_plan()['plannedEndTime']=='16:45' and first_plan()['deadlineDate']==iso(6),first_plan()
 print('PASS: Gantt alignment, dragging, time entry, undo and Queue dates')
 saved_plan=stored()
-click('[data-track="Draft abstract"] .gantt-bar')
+bar='[data-track="Draft abstract"] .gantt-bar'
+click(bar)
+keys('\ue012')
+assert first_plan()['queueDate']==iso(0) and first_plan()['plannedEndDate']==iso(4)
+keys(('\ue009','z'))
+assert stored()==saved_plan
+resize_bar(bar,1)
+assert first_plan()['queueDate']==iso(2) and first_plan()['plannedEndDate']==iso(6)
+assert first_plan()['plannedEndTime']=='16:45' and first_plan()['deadlineDate']==iso(6)
+keys(('\ue009','z'))
+assert stored()==saved_plan
+pointer_actions([{'type':'pointerMove','origin':js('return document.querySelector(arguments[0])',bar),'x':-60,'y':0},
+ {'type':'pointerDown','button':0},{'type':'pointerMove','origin':'pointer','duration':150,'x':72,'y':0}])
+assert js('return document.querySelector(".gantt-lane output").textContent.includes(" – ")')
+keys('\ue00c')
+pointer_actions([{'type':'pointerUp','button':0}])
+assert stored()==saved_plan and not js('return document.querySelector(".gantt-lane output")')
+print('PASS: paired markers, circle selection, interval arrows, drag, undo and Escape')
+click(bar)
 keys('\ue003')
 assert first_plan()=={'deadlineDate':iso(6),'deadlineOrder':2},first_plan()
 assert not js('''return document.querySelector('[data-track="Draft abstract"] .gantt-grip')''')
@@ -803,6 +836,11 @@ assert stored()==saved_plan
 link_points(project,'.time-lower [data-scale="Quarter hour"][title*="02:15"]','.time-lower [data-scale="Quarter hour"][title*="02:45"]')
 drawn=stored()[0]['metadata']
 assert drawn['queueTime']=='02:15' and drawn['plannedEndTime']=='02:45' and drawn['plannedEndDate']==drawn['queueDate']==iso(1),drawn
+resize_bar(project+' .gantt-bar',-1)
+shifted=stored()[0]['metadata']
+assert shifted['queueTime']=='02:00' and shifted['plannedEndTime']=='02:30',shifted
+button('Undo')
+assert stored()[0]['metadata']==drawn
 button('Undo')
 assert stored()==saved_plan
 resize_bar('.gantt-grip.start',1.5)
@@ -849,3 +887,15 @@ for size in (360,600,820,1200):
  current_line()
  assert js('return document.documentElement.scrollWidth<=innerWidth')
 print('PASS: deep row alignment after scrolling and resizing')
+
+# A quarter hour is narrower than the two endpoint circles at day scale.
+load([dict(task('Brief'),metadata={'queueDate':iso(0),'queueTime':'09:15','plannedEndDate':iso(0),'plannedEndTime':'09:30'})])
+click('.gantt-trigger')
+click('.gantt-bar')
+assert js('return document.activeElement.matches(".gantt-bar")')
+resize_bar('.gantt-bar',1)
+assert stored()[0]['metadata']=={'queueDate':iso(1),'queueTime':'09:15','plannedEndDate':iso(1),'plannedEndTime':'09:30','queueOrder':1}
+for side in ('start','end'):
+ click('.gantt-grip.'+side)
+ assert js('return document.activeElement.matches(arguments[0]) && !document.querySelector(".gantt-field")','.gantt-grip.'+side)
+print('PASS: short interval and both handles remain separately selectable')

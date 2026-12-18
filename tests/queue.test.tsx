@@ -559,3 +559,23 @@ it('clears both interval endpoints together and keeps the deadline, task and des
     expect(loadForest(localStorage)).toEqual([item]);
   }
 });
+
+it('selects one endpoint or the entire plan and moves the selection by keyboard', async () => {
+  const user = userEvent.setup();
+  const metadata = { queueDate: day, queueTime: '09:00', plannedEndDate: tomorrow, plannedEndTime: '10:15', deadlineDate: tomorrow };
+  saveForest(localStorage, [{ ...task('Draft'), metadata }]);
+  render(<App />);
+  fireEvent.click(button('Gantt'));
+  fireEvent.change(button('Jump to date'), { target: { value: day } });
+  await user.click(button('Queue start for Draft'));
+  expect(document.querySelector('.gantt-field')).toBeNull();
+  await user.keyboard('{Shift>}{ArrowRight}{/Shift}');
+  expect(loadForest(localStorage)[0].metadata).toEqual({ ...metadata, queueTime: '09:15' });
+  await user.click(button('Interval for Draft'));
+  await user.keyboard('{Shift>}{ArrowLeft}{/Shift}');
+  expect(loadForest(localStorage)[0].metadata).toEqual({ ...metadata, plannedEndTime: '10:00' });
+  await user.keyboard('{ArrowRight}');
+  expect(loadForest(localStorage)[0].metadata).toMatchObject({ ...metadata, queueDate: tomorrow, plannedEndDate: '2028-03-02', plannedEndTime: '10:00' });
+  await user.keyboard('{Control>}z{/Control}');
+  expect(loadForest(localStorage)[0].metadata).toEqual({ ...metadata, plannedEndTime: '10:00' });
+});

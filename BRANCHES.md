@@ -159,3 +159,4 @@ Issues and PRs hold individual discussions. This tree tracks milestones, not Git
   - [x] Save both endpoints in one edit and show optional descendant intervals and subtree deadline bars.
   - [x] Verify 202 tests, both builds, Firefox drawing and keyboard undo, nested deadline alignment and VS Code integration.
   - [x] Mark the current period across all rows, show only explicit endpoints and clear an interval with Backspace. Verify 204 tests, both builds, Firefox and VS Code.
+  - [x] Draw paired time markers and move a selected endpoint or whole interval by pointer or keyboard. Verify 207 tests, both builds, Firefox and VS Code.

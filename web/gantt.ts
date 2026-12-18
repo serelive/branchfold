@@ -49,6 +49,18 @@ export function interval(a: number, b: number) {
   };
 }
 
+// Apply one wall-clock offset to both ends, even across differently sized columns.
+export function shiftInterval(start: Stamp, end: Stamp, delta: number) {
+  const left = tickOf(start, 'start') + delta;
+  const right = tickOf(end, 'end') + delta;
+  if (!Number.isInteger(delta) || left < firstTick || right > lastTick || left >= right) return;
+  const moved = interval(left, right);
+  // Keep an explicitly entered midnight distinct from an inclusive whole day.
+  if (start.time && !moved.start.time) moved.start = { date: dayOf(left), time: '00:00' };
+  if (end.time && !moved.end.time && right < lastTick) moved.end = { date: dayOf(right), time: '00:00' };
+  return moved;
+}
+
 export function changePlan(sources: QueueSource[], entry: QueueEntry, edit: PlanEdit): QueueChanges {
   const { source, node } = entry;
   const previous = plan(node);

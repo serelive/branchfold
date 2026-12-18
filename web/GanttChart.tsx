@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ButtonHTMLAttributes } from 'react';
 import { createPortal } from 'react-dom';
-import { DAY, dayOf, dayTick, inOrder, interval, plan, type PlanEdit, stamp, tickOf, timeOf, type Endpoint, type Stamp } from './gantt';
+import { DAY, dayOf, dayTick, inOrder, interval, shiftInterval, plan, type PlanEdit, stamp, tickOf, timeOf, type Endpoint, type Stamp } from './gantt';
 import { offsetDay } from './queue';
-import { adjacent, advance, atPosition, combine, deadlinePosition, initialCalendar, position, scales, snap, timeline, togglePeriod, type Calendar, type Period, type Timeline } from './timeline';
+import { adjacent, advance, atPosition, combine, deadlinePosition, initialCalendar, intervalDelta, position, scales, snap, timeline, togglePeriod, type Calendar, type Period, type Timeline } from './timeline';
 import { useUI } from './preferences';
 import { visibleNodes, type TaskNode } from './tree';
 import './gantt.css';
@@ -209,11 +209,12 @@ function descendantIntervals(node: TaskNode, axis: Timeline, close: boolean) {
     const lane = free < 0 ? ends.length : free;
     ends[lane] = right;
     return <div key={child.id} title={child.title} className="gantt-descendant"
-      style={{ left, width: right - left, top: `calc(50% + ${(close ? 24 : 14) + lane * 5}px)` }} />;
+      style={{ left, width: right - left, top: `calc(50% + ${(close ? 29 : 14) + lane * 5}px)` }} />;
   });
-  return { bars, height: (close ? 46 : 26) + ends.length * 10 };
+  return { bars, height: (close ? 56 : 26) + ends.length * 10 };
 }
 
+type Target = Endpoint | 'interval';
 type TrackProps = {
   node: TaskNode;
   axis: Timeline;
@@ -225,11 +226,11 @@ export function GanttTrack({ node, axis, today, update }: TrackProps) {
   const { t, showIntervals } = useUI();
   const title = node.title || t('Untitled task');
   const original = plan(node);
-  const [preview, setPreview] = useState<{ side: Endpoint; value: Stamp }>();
+  const [preview, setPreview] = useState<PlanEdit>();
   const [field, setField] = useState<{ side: Endpoint; x: number; y: number; value: Stamp }>();
-  const drag = useRef<{ side: Endpoint; origin: number; tick: number; id: number } | null>(null);
-  const start = preview?.side === 'start' ? preview.value : original.start;
-  const end = preview?.side === 'end' ? preview.value : original.end;
+  const drag = useRef<{ part: Target; origin: number; column: number; id: number } | null>(null);
+  const start = preview?.start ?? original.start;
+  const end = preview?.end ?? original.end;
   const due = original.due;
   const date = start?.date ?? end?.date;
   const left = start && tickOf(start, 'start');
@@ -241,7 +242,7 @@ export function GanttTrack({ node, axis, today, update }: TrackProps) {
   const x = (tick: number) => xAt(axis, tick);
   const begin = typeof left === 'number' ? x(left) : 0;
   const finish = right === undefined ? 0 : x(right);
-  const close = left !== undefined && right !== undefined && Math.abs(finish - begin) < 23;
+  const close = left !== undefined && right !== undefined && Math.abs(finish - begin) < 36;
   const descendants = useMemo(() => showIntervals && node.children.length ? descendantIntervals(node, axis, close) : null,
     [node, axis, showIntervals, close]);
   const drawing = useRef<{ id: number; index: number; x: number; y: number; timer: number; ready: boolean } | null>(null);
@@ -268,66 +269,85 @@ export function GanttTrack({ node, axis, today, update }: TrackProps) {
   function edit(side: Endpoint, rect: DOMRect, date: string) {
     setField({ side, x: rect.left, y: rect.bottom + 3, value: original[side] ?? { date } });
   }
-  function moved(event: PointerEvent) {
+  function moved(event: PointerEvent): PlanEdit | undefined {
     const d = drag.current;
-    if (!d || d.id !== event.pointerId) return;
-    const target = (x(d.tick) + event.clientX - d.origin) / width;
-    return snap(axis, target, d.side, original[d.side]);
+    if (!d || d.id !== event.pointerId || Math.abs(event.clientX - d.origin) < 3) return;
+    const target = d.column + (event.clientX - d.origin) / width;
+    if (d.part === 'interval') {
+      if (!original.start || !original.end) return;
+      const delta = intervalDelta(axis, d.column, target);
+      return delta ? shiftInterval(original.start, original.end, delta) : undefined;
+    }
+    const value = snap(axis, target, d.part, original[d.part]);
+    if (valid(d.part, value)) return { [d.part]: value };
   }
   function valid(side: Endpoint, value: Stamp) {
     return side === 'start' ? inOrder(value, original.end) : inOrder(original.start, value);
   }
   function updateSide(side: Endpoint, value?: Stamp) { update({ [side]: value }); }
-  function grip(side: Endpoint, tick: number, pos: number, value: Stamp) {
-    if (!show(tick)) return null;
-    return <button className={'drag-handle gantt-grip ' + side}
-      aria-label={label(side)} title={label(side) + ' · ' + read(value)} style={{ left: pos, top: close ? (side === 'start' ? 'calc(50% - 10px)' : 'calc(50% + 10px)') : undefined }}
-      onFocus={event => {
+  function controls(part: Target, pos: number): ButtonHTMLAttributes<HTMLButtonElement> {
+    return {
+      onFocus(event) {
         const header = event.currentTarget.closest('.tree-scroll')?.querySelector<HTMLElement>('.time-header');
         if (!header || drag.current) return;
         const center = pos + event.currentTarget.parentElement!.offsetLeft;
         if (center < header.scrollLeft + 12 || center > header.scrollLeft + header.clientWidth - 12) {
           header.scrollLeft = center - header.clientWidth / 2;
         }
-      }}
-      onPointerDown={event => {
+      },
+      onPointerDown(event) {
         if (event.button !== 0 || event.isPrimary === false) return;
-        event.currentTarget.setPointerCapture?.(event.pointerId);
-        event.currentTarget.focus({ preventScroll: true });
-        drag.current = { side, origin: event.clientX, tick, id: event.pointerId };
-      }}
-      onPointerMove={event => {
+        const button = event.currentTarget;
+        const column = part === 'interval' ? (event.clientX - button.parentElement!.getBoundingClientRect().left) / width : pos / width;
+        drag.current = { part, origin: event.clientX, column, id: event.pointerId };
+        button.setPointerCapture?.(event.pointerId);
+        button.focus({ preventScroll: true });
+      },
+      onPointerMove(event) {
+        if (drag.current?.id === event.pointerId) setPreview(moved(event));
+      },
+      onPointerUp(event) {
+        if (drag.current?.id !== event.pointerId) return;
         const next = moved(event);
-        if (next && valid(side, next)) setPreview({ side, value: next });
-      }}
-      onPointerUp={event => {
-        const next = moved(event);
-        if (next && drag.current) {
-          if (Math.abs(event.clientX - drag.current.origin) < 3) edit(side, event.currentTarget.getBoundingClientRect(), value.date);
-          else if (valid(side, next)) updateSide(side, next);
-        }
         cancel();
-      }}
-      onLostPointerCapture={cancel} onPointerCancel={cancel}
-      onKeyDown={event => {
+        if (next) update(next);
+      },
+      onLostPointerCapture: cancel,
+      onPointerCancel: cancel,
+      onKeyDown(event) {
         if (event.key === 'Escape' && drag.current) { event.stopPropagation(); cancel(); }
-        if (event.key === 'Delete') { event.preventDefault(); updateSide(side); }
-        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-          event.preventDefault();
-          const by = event.key === 'ArrowLeft' ? -1 : 1;
-          const tick = tickOf(value, side) + by;
-          updateSide(side, event.shiftKey ? { date: dayOf(tick), time: timeOf(tick) }
+        if (drag.current) return;
+        if (event.key === 'Delete' && part !== 'interval') { event.preventDefault(); updateSide(part); }
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        event.preventDefault();
+        const by = event.key === 'ArrowLeft' ? -1 : 1;
+        if (part === 'interval') {
+          if (!start || !end) return;
+          const next = shiftInterval(start, end, by * (event.shiftKey ? 1 : DAY));
+          if (next) update(next);
+        } else {
+          const value = original[part];
+          if (!value) return;
+          const tick = tickOf(value, part) + by;
+          updateSide(part, event.shiftKey ? { date: dayOf(tick), time: timeOf(tick) }
             : { ...value, date: offsetDay(value.date, by) });
         }
-      }}
-      onClick={event => { if (!event.detail) edit(side, event.currentTarget.getBoundingClientRect(), value.date); }}>
+      },
+      onClick(event) { event.currentTarget.focus({ preventScroll: true }); },
+    };
+  }
+  function grip(side: Endpoint, tick: number, pos: number, value: Stamp) {
+    if (!show(tick)) return null;
+    return <button className={'drag-handle gantt-grip ' + side} {...controls(side, pos)}
+      aria-label={label(side)} title={label(side) + ' · ' + read(value)}
+      style={{ left: pos, top: close ? (side === 'start' ? 'calc(50% - 14px)' : 'calc(50% + 14px)') : undefined }}>
       <span className="task-anchor parent folded" />
     </button>;
   }
   const conflict = !inOrder(start, end);
   const details = [start && label('start') + ' · ' + read(start), end && label('end') + ' · ' + read(end),
     due && t('Due {day}', { day: due }), conflict && t('End precedes start')].filter(Boolean).join(' · ');
-  return <div className="gantt-track" data-track={node.id} title={details} style={{ minHeight: Math.max(42, descendants?.height ?? 0) }}>
+  return <div className="gantt-track" data-track={node.id} title={details} style={{ minHeight: Math.max(close ? 52 : 42, descendants?.height ?? 0) }}>
     <div className="gantt-lane" style={{ width: contentWidth(axis) }} tabIndex={-1}
       onContextMenu={event => { if (drawing.current) event.preventDefault(); }}
       onKeyDown={event => {
@@ -378,13 +398,15 @@ export function GanttTrack({ node, axis, today, update }: TrackProps) {
       })}
       {descendants?.bars}
       {range ? <div className="gantt-bar drawing" style={{ left: Math.min(...range) * width, width: Math.abs(range[1] - range[0]) * width }} /> : <>
-        {line && finish > begin && <button className="gantt-bar" style={{ left: begin, width: finish - begin }}
-          aria-label={t('Interval for {title}', { title })} aria-keyshortcuts="Backspace"
+        {line && finish > begin && <button className={'gantt-bar' + (close ? ' compact' : '')} style={{ left: begin, width: finish - begin }}
+          aria-label={t('Interval for {title}', { title })} aria-keyshortcuts="ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight Backspace"
           title={details + ' · ' + t('Backspace clears the interval')}
-          onClick={event => event.currentTarget.focus({ preventScroll: true })} />}
+          {...controls('interval', (begin + finish) / 2)} />}
         {start && left !== undefined && grip('start', left, begin, start)}
         {end && right !== undefined && grip('end', right, finish, end)}
-        {preview && <output style={{ left: preview.side === 'start' ? begin : finish }}>{read(preview.value)}</output>}
+        {preview && <output style={{ left: preview.start && preview.end ? (begin + finish) / 2 : preview.start ? begin : finish }}>
+          {[preview.start, preview.end].flatMap(value => value ? [read(value)] : []).join(' – ')}
+        </output>}
       </>}
     </div>
     <button className={'gantt-add' + (conflict ? ' danger' : '')} title={t('Edit dates for {title}', { title })}

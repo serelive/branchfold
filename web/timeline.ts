@@ -95,6 +95,15 @@ export function atPosition(axis: Timeline, x: number) {
   return p.start + Math.max(0, Math.min(1, x - i)) * (p.end - p.start);
 }
 
+export function intervalDelta(axis: Timeline, from: number, to: number) {
+  const detailed = (x: number) => {
+    const scale = axis.lower[Math.floor(x)]?.scale;
+    return scale === 'Hour' || scale === 'Quarter hour';
+  };
+  const step = detailed(from) || detailed(to) ? 1 : DAY;
+  return Math.round((atPosition(axis, to) - atPosition(axis, from)) / step) * step;
+}
+
 export function snap(axis: Timeline, x: number, side: Endpoint, original?: Stamp): Stamp {
   const tick = atPosition(axis, x);
   const period = axis.lower[Math.max(0, Math.min(axis.lower.length - 1, Math.floor(x)))];

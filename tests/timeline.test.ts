@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { DAY, changePlan, dayTick, interval, inOrder, plan, stamp, tickOf } from '../web/gantt';
-import { adjacent, atPosition, combine, deadlinePosition, initialCalendar, position, snap, timeline, togglePeriod } from '../web/timeline';
+import { DAY, changePlan, dayTick, interval, shiftInterval, inOrder, plan, stamp, tickOf } from '../web/gantt';
+import { adjacent, atPosition, combine, deadlinePosition, initialCalendar, intervalDelta, position, snap, timeline, togglePeriod } from '../web/timeline';
 import { exportMarkdown, importMarkdown } from '../web/markdown';
 import { placeInQueue } from '../web/queue';
 import { parseForest, serializeForest } from '../web/tree';
@@ -100,4 +100,24 @@ it('maps shared boundaries to inclusive dates and replaces an old plan in one ed
   });
   expect(interval(day.end - 1, day.end)).toEqual({ start: { date, time: '23:45' }, end: { date } });
   expect(interval(day.end, day.end + 1).start).toEqual({ date: '2028-03-01' });
+});
+
+it('shifts a whole interval across midnight and rejects moves outside the calendar', () => {
+  const tomorrow = '2028-03-01';
+  expect(shiftInterval({ date }, { date }, DAY)).toEqual({ start: { date: tomorrow }, end: { date: tomorrow } });
+  expect(shiftInterval({ date }, { date }, 1)).toEqual({
+    start: { date, time: '00:15' }, end: { date: tomorrow, time: '00:15' }
+  });
+  expect(shiftInterval({ date, time: '23:45' }, { date: tomorrow, time: '00:00' }, DAY)).toEqual({
+    start: { date: tomorrow, time: '23:45' }, end: { date: '2028-03-02', time: '00:00' }
+  });
+  expect(shiftInterval({ date: '0001-01-01' }, { date }, -1)).toBeUndefined();
+  expect(shiftInterval({ date }, { date: '9999-12-31' }, 1)).toBeUndefined();
+});
+
+it('measures a drag at the grabbed point across coarse and expanded columns', () => {
+  expect(intervalDelta(axis, index + .25, index + 1.25)).toBe(DAY);
+  const detailed = timeline(togglePeriod(calendar, day));
+  expect(intervalDelta(detailed, index + .25, index + 1.25)).toBe(4);
+  expect(intervalDelta(detailed, index - .5, index + .5)).toBe(50);
 });

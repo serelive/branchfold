@@ -82,6 +82,15 @@ exports.run = async function () {
           document.querySelector('.gantt-field .primary').click();
           await waitFor(() => document.querySelector('.gantt-grip.end'));
           if (document.querySelector('.gantt-deadline').style.left !== duePosition) throw new Error('End edit moved deadline');
+          document.querySelector('.gantt-grip.end').click();
+          if (!document.activeElement.matches('.gantt-grip.end') || document.querySelector('.gantt-field')) throw new Error('Expected endpoint selection');
+          const startX = document.querySelector('.gantt-grip.start').style.left;
+          document.querySelector('.gantt-bar').click();
+          press('ArrowRight');
+          await waitFor(() => document.querySelector('.gantt-grip.start').style.left !== startX);
+          if (document.querySelector('.gantt-deadline').style.left !== duePosition) throw new Error('Interval move changed deadline');
+          press('z', { ctrlKey: true });
+          await waitFor(() => document.querySelector('.gantt-grip.start').style.left === startX);
           document.querySelector('.gantt-bar').focus();
           press('Backspace');
           await waitFor(() => !document.querySelector('.gantt-grip') && document.querySelector('.gantt-deadline'));
