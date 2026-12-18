@@ -6,13 +6,14 @@ import EditorIcon from './EditorIcon';
 type Props = {
   node: TaskNode;
   project: boolean;
+  fixed: boolean;
   options: string[];
   target?: string;
   above: boolean;
   status: string;
 };
 
-export default function DragActions({ node, project, options, target, above, status }: Props) {
+export default function DragActions({ node, project, fixed, options, target, above, status }: Props) {
   const { t } = useUI();
   const mark = visibilityKey(node, project);
   const assigned = new Set(taskTools(node).map(toolKey));
@@ -37,8 +38,8 @@ export default function DragActions({ node, project, options, target, above, sta
       {mark && (project
         ? <span {...zone('archive')}>{t(node.metadata?.archived === true ? 'Unarchive' : 'Archive')}</span>
         : <span {...zone('hide')}>{t(node.metadata?.hidden === true ? 'Unhide' : 'Hide')}</span>)}
-      <span {...zone('cell')} className="danger">{t('Delete cell')}</span>
-      {!!node.children.length && <span {...zone('subtree')} className="danger">{t('Delete subtree')}</span>}
+      {!fixed && <span {...zone('cell')} className="danger">{t('Delete cell')}</span>}
+      {!fixed && !!node.children.length && <span {...zone('subtree')} className="danger">{t('Delete subtree')}</span>}
     </div>
     <p className="drag-status" role="status">{status}</p>
   </div>;

@@ -1,9 +1,12 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from 'react';
 import { useUI } from './preferences';
 import { nameKey, type Workspaces } from './storage';
+import type { WorkspaceView } from './workspaceViews';
 
 type Props = {
   index: Workspaces;
+  view: WorkspaceView | null;
+  onView: (view: WorkspaceView) => void;
   tabScroll: RefObject<number>;
   lastClick: RefObject<{ id: string; time: number } | null>;
   onUpdate: (next: Workspaces) => boolean;
@@ -15,7 +18,7 @@ type Props = {
 };
 type Target = { id: string; after: boolean } | 'delete' | null;
 
-export default function WorkspaceSwitcher({ index, tabScroll, lastClick, onUpdate, canDelete, receiving, dropSpace, onMove, onEscape }: Props) {
+export default function WorkspaceSwitcher({ index, view, onView, tabScroll, lastClick, onUpdate, canDelete, receiving, dropSpace, onMove, onEscape }: Props) {
   const { t } = useUI();
   const { active, spaces } = index;
   const [editing, setEditing] = useState<string>();
@@ -101,20 +104,27 @@ export default function WorkspaceSwitcher({ index, tabScroll, lastClick, onUpdat
         else onEscape();
       }
     }}>
+    <div className="space-views">
+      {(['all', 'deadlines'] as const).map(key => <button key={key} data-view={key}
+        aria-current={view === key || undefined} aria-label={t(key === 'all' ? 'All workspace view' : 'Deadlines workspace view')}
+        onClick={() => { if (!receiving && view !== key) onView(key); }}>
+        {t(key === 'all' ? 'All' : 'Deadlines')}
+      </button>)}
+    </div>
     <div className="space-tabs" ref={tabs}>
       {spaces.map((item, i) => {
         const { id, name } = item;
         if (editing === id) return <div key={id}>{input}</div>;
-        const selected = id === active;
+        const selected = !view && id === active;
         const insertion = target && target !== 'delete' && target.id === id && dragging !== id
           ? target.after ? ' insert-after' : ' insert-before' : '';
         return <button key={id} ref={selected ? current : undefined} data-tab={id} data-name={name}
-          data-space-id={selected ? undefined : id} aria-current={selected || undefined}
+          data-space-id={view || selected ? undefined : id} aria-current={selected || undefined}
           className={'space-tab' + (selected ? ' space-trigger' : '') + (dropSpace === id ? ' drop-space' : '') + (dragging === id ? ' dragging' : '') + insertion}
           aria-label={selected ? t('Workspace') + ' ' + name : t('Switch to {name}', { name })}
           title={receiving ? t('Drop a subtree here to move it to {name}', { name }) : name}
           onPointerDown={event => {
-            if (receiving || event.button !== 0 || event.isPrimary === false) return;
+            if (view || receiving || event.button !== 0 || event.isPrimary === false) return;
             suppress.current = false; pointer.current = { x: event.clientX, y: event.clientY, moved: false };
             event.currentTarget.setPointerCapture?.(event.pointerId);
           }}
@@ -136,7 +146,7 @@ export default function WorkspaceSwitcher({ index, tabScroll, lastClick, onUpdat
           }}
           onLostPointerCapture={stop} onPointerCancel={stop}
           onKeyDown={event => {
-            if (event.nativeEvent.isComposing) return;
+            if (view || event.nativeEvent.isComposing) return;
             if (event.key === 'F2') edit(id, name);
             if (event.key === 'Delete' && allowDelete) setRemoving(item);
             if (event.shiftKey && event.key === 'Enter' && !selected) { event.preventDefault(); onMove(id); }
@@ -144,7 +154,7 @@ export default function WorkspaceSwitcher({ index, tabScroll, lastClick, onUpdat
               event.preventDefault(); reorder(id, event.key === 'ArrowLeft' ? Math.max(0, i - 1) : i + 2);
             }
           }}
-          onDoubleClick={() => { if (!suppress.current) edit(id, name); }}
+          onDoubleClick={() => { if (!view && !suppress.current) edit(id, name); }}
           onClick={event => {
             if (suppress.current && event.detail) return;
             // Switching an inactive tab remounts this component between clicks.
@@ -155,7 +165,7 @@ export default function WorkspaceSwitcher({ index, tabScroll, lastClick, onUpdat
           }}>{selected ? <strong>{name}</strong> : <span>{name}</span>}</button>;
       })}
     </div>
-    {editing === '' ? input : <button className={'space-new' + (dropSpace === 'new' ? ' drop-space' : '')}
+    {view ? null : editing === '' ? input : <button className={'space-new' + (dropSpace === 'new' ? ' drop-space' : '')}
       title={t('+ New workspace')} aria-label={t('+ New workspace')} data-space-id="new" onClick={() => edit('', '')}>+</button>}
     {dragging && allowDelete && <div className={'space-delete' + (target === 'delete' ? ' over' : '')}>{t('Delete workspace')}</div>}
     {(removing || error) && <section className="space-panel">

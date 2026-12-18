@@ -35,10 +35,10 @@ export default function SettingsPanel({ children, tools }: { children: ReactNode
         <label className="setting-toggle"><span>{chinese ? '中文模式' : 'Chinese / 中文'}</span><input aria-label={t('Chinese mode')} type="checkbox" checked={chinese} onChange={event => setChinese(event.target.checked)} /></label>
       </fieldset>
       {children}
-      <details className="tools-section">
+      {tools && <details className="tools-section">
         <summary>{t('Tool list')}<EditorIcon name="down" /></summary>
         {tools}
-      </details>
+      </details>}
     </aside>
   </>;
 }

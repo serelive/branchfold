@@ -722,8 +722,7 @@ return [['.gantt-current','--path'],['.gantt-deadline','--flag']].every(([sel,ke
  const marker=getComputedStyle(document.querySelector(sel)), probe=document.createElement('span');
  probe.style.color=root.getPropertyValue(key);document.body.append(probe);
  const color=getComputedStyle(probe).color;probe.remove();
- return marker.borderLeftColor===color && marker.borderRightColor===color && marker.borderLeftWidth==='2px'
- && marker.borderRightWidth==='2px' && parseFloat(marker.width)>4;
+ return marker.backgroundColor===color && marker.width==='6px';
 })""")
 assert not js('''return document.querySelector('[data-track="Send invitations"] .gantt-grip, [data-track="Review slides"] .gantt-grip.end')''')
 (ARTIFACTS/'gantt.png').write_bytes(base64.b64decode(req('/screenshot')))
@@ -779,7 +778,7 @@ assert js('return document.querySelector(".gantt-lane output").textContent.inclu
 keys('\ue00c')
 pointer_actions([{'type':'pointerUp','button':0}])
 assert stored()==saved_plan and not js('return document.querySelector(".gantt-lane output")')
-print('PASS: paired markers, circle selection, interval arrows, drag, undo and Escape')
+print('PASS: solid markers, circle selection, interval arrows, drag, undo and Escape')
 click(bar)
 keys('\ue003')
 assert first_plan()=={'deadlineDate':iso(6),'deadlineOrder':2},first_plan()
@@ -899,3 +898,32 @@ for side in ('start','end'):
  click('.gantt-grip.'+side)
  assert js('return document.activeElement.matches(arguments[0]) && !document.querySelector(".gantt-field")','.gantt-grip.'+side)
 print('PASS: short interval and both handles remain separately selectable')
+
+# Computed views route edits back to their source even with repeated task IDs.
+js('localStorage.clear()')
+load([dict(task('Paper',dict(task('Draft'),metadata={'deadlineDate':iso(1)}),task('Slides')),metadata={'deadlineDate':iso(2)})])
+js('localStorage.setItem("branchfold.workspaces.v1",JSON.stringify({active:"main",spaces:[{id:"main",name:"Research"},{id:"other",name:"Home"}]}))')
+js('localStorage.setItem("branchfold.tree.v1:other",JSON.stringify({version:1,nodes:[arguments[0]]}))',
+   dict(task('Paper'),title='Shopping',metadata={'deadlineDate':iso(0)}))
+req('/refresh',{})
+wait('document.querySelector(".space-trigger")')
+drag_queue('[aria-label="Paper"] .node-control','[data-view="all"]')
+assert stored()[0]['title']=='Paper' and js('return !!document.querySelector(".space-trigger")')
+for view in ('all','deadlines'):
+ click('[data-view="'+view+'"]')
+ assert not js('return document.querySelector("[data-space-id], .add-task")')
+ drag_queue('[aria-label="Paper"] .node-control','[aria-label="Shopping"]')
+ assert len(stored())==1
+ drag_queue('[aria-label="Slides"] .node-control','[aria-label="Shopping"]')
+ assert js('return JSON.parse(localStorage.getItem("branchfold.tree.v1:other")).nodes[0].children[0].title')=='Slides'
+ assert len(stored()[0]['children'])==1
+ button('Undo')
+ assert len(stored()[0]['children'])==2
+assert js('return document.querySelectorAll(".node[aria-label=Draft]").length')==2
+click('[aria-label="Draft"][aria-level="1"] .node-control')
+assert js('return document.querySelectorAll(".node.done[aria-label=Draft]").length')==2
+assert stored()[0]['children'][0]['done']
+(ARTIFACTS/'workspace-views.png').write_bytes(base64.b64decode(req('/screenshot')))
+button('Switch to Research')
+assert len(stored())==1 and js('return document.querySelectorAll(".node[aria-label=Draft]").length')==1
+print('PASS: computed views, fixed roots, cross-workspace moves, undo and nested deadline rows')

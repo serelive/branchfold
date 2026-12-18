@@ -6,6 +6,16 @@ Click a tab to switch workspaces. The larger, bold name marks the active workspa
 
 Each workspace has its own tasks and tool list. Each time you enter a workspace, the first visible project opens and the others fold. Switching keeps your subtree focus, nested folds, display choices and undo history until reload. If the selected task is folded away, selection moves to its nearest visible ancestor. Theme, language and finished-work filters apply across workspaces. Switching cancels a pending cut, so pasting in another workspace copies the tasks and keeps the originals.
 
+### Browse across workspaces
+
+Choose **All** beside the workspace tabs to see every project in workspace order. Choose **Deadlines** there to see each task with its own due date as a root, including leaves. A dated child also stays under its dated parent. You can fold each appearance independently. Editing either updates the same task. Finished-work filters still apply.
+
+Each root shows its source workspace. Rename or complete it, press **C** to add a child, or drag subtasks between roots. Moving a subtask to another workspace’s project transfers it there. **Undo** reverses both sides together.
+
+Use a named workspace to create, move or delete roots, manage its tool list, or import and export files. The **Deadlines** button in the top toolbar opens the date queue, where you can assign or remove due dates.
+
+### Move tasks between workspaces
+
 **Drag a task by its left handle onto a workspace name above the tree.** Drop it to move the whole subtree to the end of that workspace as a root. To move several tasks together, select them first and drag any selected handle. Hold near either edge of the name list to scroll through more workspaces. Escape cancels the drag.
 
 Drop on **+ New workspace** to create one using the first moved task’s title. **Open** jumps to the moved tasks. **Undo move** returns them to their original positions and leaves the new workspace available. You can also undo from either workspace during the same session. Undo newer changes in that workspace first.
@@ -101,9 +111,9 @@ To enter dates directly, hover over a timeline row and choose **+** or **…**. 
 - Press **←** or **→** to move the selection by one day. Hold **Shift** to move it by 15 minutes.
 - Press **Delete** on a selected circle to clear that endpoint. Press **Backspace** on the line or either circle to clear both dates. Clearing the start removes the Queue entry. **Ctrl+Z** undoes the change.
 
-The **full-height green double line** marks the start of the current period in the lower header. It usually marks the start of today. Choose **Today** to bring it back into view.
+The **full-height green bar** marks the start of the current period in the lower header. It usually marks the start of today. Choose **Today** to bring it back into view.
 
-A **brown double line** at the end of a due day spans the task and its visible descendants. A deadline alone adds no planning circles. Each nested deadline has its own marker. A red cap indicates that the task’s plan runs late. Change the due date in **Deadlines**.
+A **brown bar** at the end of a due day spans the task and its visible descendants. A deadline alone adds no planning circles. Each nested deadline has its own marker. A red cap indicates that the task’s plan runs late. Change the due date in **Deadlines**.
 
 Enable **Descendant intervals** to see smaller lines below each ancestor’s plan. Hover over a line to identify the task. Folding a branch keeps these lines visible. The option starts off and Branchfold remembers your choice locally.
 

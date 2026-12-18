@@ -57,7 +57,7 @@ type Props = ReturnType<typeof useQueue> & {
   drop: QueueTarget | null;
   dragging: QueueEntry | null;
   draggedTask?: TaskNode;
-  selected: Set<string>;
+  selected: Set<TaskNode>;
   leafDrawings: boolean;
   foldedDays: Set<string>;
   onToggleDay: (day: string) => void;
@@ -73,7 +73,7 @@ type Props = ReturnType<typeof useQueue> & {
 
 const span = 42;
 
-export default function TimeQueue({ fullPage, onResize, today, active, kind, sources, draggedTask, groups, unavailable, view, drop, dragging, selected, leafDrawings, foldedDays, onToggleDay,
+export default function TimeQueue({ fullPage, onResize, today, kind, sources, draggedTask, groups, unavailable, view, drop, dragging, selected, leafDrawings, foldedDays, onToggleDay,
   onArrange, onComplete, onReveal, onPointerDown, onPointerMove, onPointerUp, onCancel, ignoreClick }: Props) {
   const { t, chinese, showDeadlines, setShowDeadlines } = useUI();
   const deadlines = kind === 'deadlines';
@@ -152,7 +152,7 @@ export default function TimeQueue({ fullPage, onResize, today, active, kind, sou
     const done = preview === node ? !node.done : node.done || checking.has(node);
     const click = t(node.children.length ? 'Click: expand/collapse' : 'Click: complete/reopen');
     return <li key={key} data-queue-index={position} className={marker}>
-      <div className={`queue-item ${source === active && selected.has(node.id) ? 'current' : ''} ${dragging?.node === node ? 'dragging' : ''}`}>
+      <div className={`queue-item ${selected.has(node) ? 'current' : ''} ${dragging?.node === node ? 'dragging' : ''}`}>
         <NodeControl className={nested ? 'queue-child' : 'queue-handle drag-handle'} title={label}
           label={t(nested ? 'Subtask control {title}' : deadlines ? 'Move deadline for {title}' : 'Move {title} in queue', { title: contextLabel })}
           hint={t('{click} · Hold or press Space to complete/reopen', { click }) +

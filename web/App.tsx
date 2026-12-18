@@ -9,8 +9,9 @@ import ToolEditor from './ToolEditor';
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type KeyboardEvent } from 'react';
 import { addNode, updateNode, toggleCompletion, toggleVisibility, isMarked, serializeForest, findNode, nodeLocation, nodePath, visibleNodes, deleteNode, moveNode, moveRelative, outlineMove, type OutlineMove, type Forest, type DropPosition } from './tree';
 import { applyWrites, nameKey, loadForest, saveForest, loadWorkspaces, workspaceKey, STORAGE_KEY, WORKSPACES_KEY, type Workspaces } from './storage';
-import { editQueue, moveAcross, restoreMove, stepHistory, type HistoryEntry, type Session, type Snapshot } from './workspaceMoves';
+import { editWorkspaces, moveAcross, restoreMove, stepHistory, type HistoryEntry, type Session, type Snapshot } from './workspaceMoves';
 import WorkspaceSwitcher from './WorkspaceSwitcher';
+import { workspaceView, type WorkspaceView } from './workspaceViews';
 import NodeControl from './NodeControl';
 import { deleteCell, expandToFirstUnchecked, completedBranches, entryFolds, filterOutline, type Visibility } from './outlineOperations';
 import { appendForest, decodeMarkdown, exportMarkdown } from './markdown';
@@ -65,6 +66,8 @@ type QueueProps = {
   queueView: RefObject<QueueView>;
 };
 type BrowserSpace = {
+  view: WorkspaceView | null;
+  switchView: (view: WorkspaceView | null, session: Session) => void;
   reveal: string | null;
   setReveal: (id: string | null) => void;
   index: Workspaces;
@@ -85,6 +88,7 @@ export default function App(props: AppProps = {}) {
 }
 
 function BrowserEditor(queue: QueueProps) {
+  const [view, setView] = useState<WorkspaceView | null>(null);
   const [generation, setGeneration] = useState(0);
   const [reveal, setReveal] = useState<string | null>(null);
   const { t } = useUI();
@@ -98,7 +102,16 @@ function BrowserEditor(queue: QueueProps) {
   if (!index) return <main><p role="alert" className="warning">{t('The workspace list could not be opened. Check browser storage before reloading. Your tasks have not been changed.')}</p></main>;
 
   const { active, spaces } = index;
+  function switchView(next: WorkspaceView | null, session: Session) {
+    sessions.current.set(active, session);
+    lastClick.current = null;
+    setView(next);
+  }
   function update(next: Workspaces, session: Session, expected?: Workspaces) {
+    if (view && next.active === active) {
+      switchView(null, session);
+      return true;
+    }
     const deleting = spaces.find(item => !next.spaces.some(space => space.id === item.id));
     if (!next.spaces.length) return false;
     try {
@@ -117,6 +130,7 @@ function BrowserEditor(queue: QueueProps) {
       applyWrites(writes);
       if (deleting) sessions.current.delete(deleting.id);
       else if (active !== next.active) sessions.current.set(active, session);
+      setView(null);
       setIndex(next);
       return true;
     } catch { return false; }
@@ -126,7 +140,7 @@ function BrowserEditor(queue: QueueProps) {
     setReveal(null); setIndex(next); setGeneration(n => n + 1);
     tabScroll.current = 0;
   }
-  return <Editor key={generation + ':' + active} {...queue} space={{ index, restored, sessions: sessions.current, tabScroll, lastClick, reveal, setReveal, update }} />;
+  return <Editor key={JSON.stringify([generation, active, view])} {...queue} space={{ index, view, switchView, restored, sessions: sessions.current, tabScroll, lastClick, reveal, setReveal, update }} />;
 }
 
 function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queueView }: AppProps & QueueProps & { space?: BrowserSpace }) {
@@ -165,14 +179,25 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
     }
     catch { return { nodes: [] as Forest, error: true }; }
   });
-  const previous = initial.resume?.current;
-  const [forest, setForest] = useState(initial.nodes);
+  const view = space?.view;
+  const previous = view ? undefined : initial.resume?.current;
+  const [localForest, setForest] = useState(initial.nodes);
+  const kind = panel ?? 'schedule';
+  const [revision, refreshQueue] = useState(0);
+  const [goalsOpen, setGoalsOpen] = useState(false);
+  const queue = useQueue(!!view || !!panel || goalsOpen || gantt, localForest, space?.index, revision, kind);
+  const combined = useMemo(() => view ? workspaceView(queue.sources, view) : null, [view, queue.sources]);
+  const forest = combined?.forest ?? localForest;
+  const taskId = (row: string) => combined ? combined.taskId(row) : row;
+  const rowId = (id: string, context: string) => combined ? combined.rowId(id, context) : id;
+  const projectRows = (tree: Forest) => combined ? combined.project(tree) : tree;
   const [catalog, setCatalog] = useState(() => loadCatalog(initial.nodes, catalogKey));
   useEffect(() => {
-    if (initial.error) return;
+    if (view || initial.error) return;
     try { localStorage.setItem(catalogKey, JSON.stringify(catalog)); } catch { /* Session choices remain usable. */ }
-  }, [catalog, catalogKey, initial.error]);
-  const toolOptions = rankedTools(catalog, forest);
+  }, [catalog, catalogKey, initial.error, view]);
+  const toolOptions = useMemo(() => rankedTools(view ? mergeCatalog(catalog, discoverTools(forest)) : catalog, forest),
+    [catalog, forest, view]);
   const display = initial.resume?.display;
   const [directoryGuides, setDirectoryGuides] = useState(display?.directoryGuides ?? true);
   const [leafDrawings, setLeafDrawings] = useState(display?.leafDrawings ?? true);
@@ -184,8 +209,10 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
   const [future, setFuture] = useState<HistoryEntry[]>(initial.resume?.future ?? []);
   const [saveError, setSaveError] = useState(false);
   const [revealed, setRevealed] = useState<string | null>(null);
-  const outline = useMemo(() => filterOutline(forest, filters,
+  const filtered = useMemo(() => filterOutline(forest, filters,
     revealed ? new Set(nodePath(forest, revealed).map(node => node.id)) : undefined), [forest, filters, revealed]);
+  const outline = useMemo(() => combined ? combined.project(filtered) : filtered, [combined, filtered]);
+  const fixedRoot = (id: string) => !!view && outline.some(node => node.id === id);
   const [collapsed, setCollapsed] = useState(() => entryFolds(outline, previous?.collapsed));
   const [selectedId, setSelectedId] = useState<string | null>(() => previous ? previous.selectedId : defaultSelection(visibleNodes(outline, collapsed)));
   const [pendingCut, setPendingCut] = useState<{ token: string; text: string; ids: Set<string> } | null>(null);
@@ -199,13 +226,9 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [queueDrag, setQueueDrag] = useState<QueueEntry | null>(null);
   const [queueDrop, setQueueDrop] = useState<QueueTarget | null>(null);
-  const kind = panel ?? 'schedule';
   const [folds, setFolds] = useState({ schedule: new Set<string>(), deadlines: new Set<string>() });
   const foldedDays = folds[kind];
-  const [revision, refreshQueue] = useState(0);
   const [fullPage, setFullPage] = useState(false);
-  const [goalsOpen, setGoalsOpen] = useState(false);
-  const queue = useQueue(!!panel || goalsOpen || gantt, forest, space?.index, revision, kind);
   const [dropSpace, setDropSpace] = useState<string | null>(null);
   const [transfer, setTransfer] = useState<{ destination?: string; error?: string } | null>(null);
   const [drop, setDrop] = useState<Drop | null>(null);
@@ -239,24 +262,25 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
   const pointer = useRef<{ id: string; x: number; y: number; startX: number; startY: number; active: boolean; entry?: QueueEntry } | null>(null);
   const dropRef = useRef<Drop | null>(null);
   // During a long press keep the row under the pointer until release.
-  const displayForest = completionPreview ? toggleCompletion(outline, completionPreview) : outline;
+  const displayForest = completionPreview ? projectRows(toggleCompletion(filtered, taskId(completionPreview))) : outline;
   const scope = viewRootId ? findNode(displayForest, viewRootId) : undefined;
-  const scopePath = scope ? nodePath(forest, scope.id) : [];
+  const scopePath = scope ? nodePath(outline, scope.id) : [];
   const deadlineAboveScope = scopePath.slice(0, -1).reduce<string | undefined>(
     (earliest, node) => earliestDeadline(earliest, dateFor(node, 'deadlines')), undefined);
   const shown = scope ? [scope] : displayForest;
   const timeline = useTimeline(now, gantt && !goalsOpen && !!shown.length);
   const selectedPath = new Set(selectedId ? nodePath(shown, selectedId).map(node => node.id) : []);
   const visible = visibleNodes(shown, collapsed);
-  const dragged = draggedId ? findNode(forest, draggedId) : undefined;
-  const deletion = pendingDelete ? findNode(forest, pendingDelete) : undefined;
+  const dragged = draggedId ? findNode(forest, taskId(draggedId)) : undefined;
+  const deletion = pendingDelete ? findNode(forest, taskId(pendingDelete)) : undefined;
+  const selectedTasks = new Set([...selectedIds].map(taskId));
 
   // A filter, undo or workspace switch can put the active row out of sight.
   useEffect(() => {
     if (viewRootId && !scope) setViewRootId(null);
     const ids = new Set(visible.map(node => node.id));
     if (selectedId && !ids.has(selectedId)) {
-      const parent = nodePath(forest, selectedId).reverse().find(node => ids.has(node.id));
+      const parent = nodePath(view ? outline : forest, selectedId).reverse().find(node => ids.has(node.id));
       const next = parent?.id ?? defaultSelection(visible);
       setSelectedId(next); setSelectedIds(new Set(next ? [next] : []));
       setSelectionAnchor(next); setEditingId(null);
@@ -331,7 +355,14 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
     return () => cancelAnimationFrame(frame);
   }, [draggedId, queueDrag]);
 
-  function snapshot(): Snapshot { return { forest, viewRootId, collapsed, selectedId, selectedIds, selectionAnchor }; }
+  function snapshot(): Snapshot {
+    // Projection keys never belong to a workspace's own navigation history.
+    if (view) return {
+      viewRootId: null, collapsed: new Set(), selectedId: null, selectedIds: new Set(), selectionAnchor: null,
+      ...initial.resume?.current, forest: localForest,
+    };
+    return { forest: localForest, viewRootId, collapsed, selectedId, selectedIds, selectionAnchor };
+  }
   function session(): Session {
     return { current: snapshot(), past, future, display: { directoryGuides, leafDrawings, uncheckedBars, expandedBars, ancestorTitles } };
   }
@@ -345,7 +376,7 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
   }
   function revealTask(id: string, workspace?: string) {
     setFullPage(false);
-    if (space && workspace && workspace !== spaceId) {
+    if (space && workspace && (view || workspace !== spaceId)) {
       if (switchSpace({ ...space.index, active: workspace })) space.setReveal(id);
       else setTransfer({ error: 'Workspace changes could not be saved. Export your tasks before reloading.' });
       return;
@@ -372,27 +403,29 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
   function arrangeQueue(target?: QueueTarget, entry?: QueueEntry) {
     // A storage event can replace an inactive tree during a drag.
     if (entry && !queue.groups.get(dateFor(entry.node, kind) ?? '')?.includes(entry)) return;
-    const items = entry ? [entry] : selectedRoots(forest, selectedIds).map(node => ({ node, source: queue.active }));
+    const items = entry ? [entry] : selectedRoots(forest, selectedTasks).map(node =>
+      combined?.entries.get(node.id) ?? { node, source: queue.active });
     const changes = placeInQueue(items, target ? queue.groups.get(target.day) ?? [] : [], target, kind);
     if (target && foldedDays.has(target.day)) toggleDay(target.day);
-    applyQueueChanges(changes);
+    applyWorkspaceChanges(changes);
   }
   function completeQueuedTask({ source, node }: QueueEntry) {
-    applyQueueChanges(new Map([[source, toggleCompletion(source.forest, node.id)]]));
+    applyWorkspaceChanges(new Map([[source, toggleCompletion(source.forest, node.id)]]));
   }
-  function applyQueueChanges(changes: QueueChanges) {
+  function applyWorkspaceChanges(changes: QueueChanges, editId: string | null = null) {
     if (!changes.size) return false;
-    if (changes.size === 1 && changes.has(queue.active)) {
-      change(changes.get(queue.active)!);
+    if (!view && changes.size === 1 && changes.has(queue.active)) {
+      return changeLocal(changes.get(queue.active)!);
     } else if (space) {
       try {
         if (saveError) throw new Error();
-        const next = editQueue(space.index, space.sessions, session(), changes);
+        const next = editWorkspaces(space.index, space.sessions, session(), changes, !!editId && editGroup.current === editId);
         setPast(next.past); setFuture([]); setForest(next.current.forest);
-        setPendingCut(null); setTransfer(null); editGroup.current = null;
+        setPendingCut(null); setTransfer(null); setNotice(''); editGroup.current = editId;
         refreshQueue(n => n + 1);
       } catch {
-        setTransfer({ error: kind === 'deadlines' ? 'Deadline change failed. Check workspace storage and reload before retrying.' : 'Queue change failed. Check workspace storage and reload before retrying.' });
+        setTransfer({ error: view ? 'Workspace changes could not be saved. Export your tasks before reloading.' :
+          kind === 'deadlines' ? 'Deadline change failed. Check workspace storage and reload before retrying.' : 'Queue change failed. Check workspace storage and reload before retrying.' });
         return false;
       }
     }
@@ -403,14 +436,20 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
     const state = next.current;
     editGroup.current = null;
     setPast(next.past); setFuture(next.future);
-    setForest(state.forest); setViewRootId(state.viewRootId); setCollapsed(state.collapsed);
+    setForest(state.forest);
+    if (view) {
+      setEditingId(null); setPendingDelete(null); setMovedId(null); setPendingCut(null); setTransfer(null);
+      setFocusRequest({ id: selectedId ?? '', edit: false });
+      return;
+    }
+    setViewRootId(state.viewRootId); setCollapsed(state.collapsed);
     setSelectedIds(state.selectedIds); setSelectionAnchor(state.selectionAnchor);
     setEditingId(null); setSelectedId(state.selectedId); setMovedId(null); setPendingDelete(null);
     setPendingCut(null); setTransfer(null);
     setFocusRequest({ id: state.selectedId ?? '', edit: false });
   }
   function moveToWorkspace(id: string, destination: string) {
-    if (!space || destination === spaceId) return;
+    if (view || !space || destination === spaceId) return;
     try {
       if (saveError) throw new Error();
       const ids = selectedIds.has(id) ? selectedIds : new Set([id]);
@@ -443,12 +482,17 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
     catch { setSaveError(true); }
   }
   function change(next: Forest, editId: string | null = null) {
-    if (next === forest) return;
+    if (next === forest) return false;
+    return combined ? applyWorkspaceChanges(combined.changes(next), editId) : changeLocal(next, editId);
+  }
+  function changeLocal(next: Forest, editId: string | null = null) {
+    if (next === localForest) return false;
     if (revealed && !editId) setRevealed(null);
     setPendingCut(null);
     if (!editId || editGroup.current !== editId) setPast([...past, snapshot()].slice(-100));
     editGroup.current = editId;
     setFuture([]); save(next); setNotice('');
+    return true;
   }
   function focus(id: string, edit = false) {
     setSelectedIds(new Set([id])); setSelectionAnchor(id);
@@ -463,12 +507,20 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
         if (saveError) throw new Error();
         const restored = restoreMove(space.index, space.sessions, session(), direction);
         showSession(restored);
-        setCatalog(current => mergeCatalog(current, discoverTools(restored.current.forest)));
+        if (!view) setCatalog(current => mergeCatalog(current, discoverTools(restored.current.forest)));
       } catch {
         setTransfer({ error: 'Cannot reverse this move. Check for newer changes in the other workspace or a storage problem.' });
         return;
       }
     } else {
+      if (view) {
+        try {
+          if (serializeForest(loadForest(localStorage, spaceId)) !== serializeForest(localForest)) throw new Error();
+        } catch {
+          setTransfer({ error: 'Workspace changes could not be saved. Export your tasks before reloading.' });
+          return;
+        }
+      }
       const restored = stepHistory(session(), direction);
       showSession(restored);
       save(restored.current.forest);
@@ -481,23 +533,26 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
     setCollapsed(expanded);
   }
   function create(parentId: string | null, afterId?: string, first = false) {
+    if (view && !parentId) return;
     const id = crypto.randomUUID();
-    let next = addNode(forest, parentId, id);
-    if (first) next = moveNode(next, id, parentId, 0);
+    const parent = parentId && taskId(parentId);
+    let next = addNode(forest, parent, id);
+    if (first) next = moveNode(next, id, parent, 0);
     if (afterId) {
-      const location = nodeLocation(next, afterId)!;
-      next = moveNode(next, id, parentId, location.index + 1);
+      const location = nodeLocation(next, taskId(afterId))!;
+      next = moveNode(next, id, parent, location.index + 1);
     }
-    change(next);
+    if (!change(next)) return;
     if (afterId === viewRootId) setViewRootId(parentId);
-    expandPath(next, id); focus(id, true);
+    const row = parentId ? rowId(id, parentId) : id;
+    expandPath(projectRows(next), row); focus(row, true);
   }
-  function sibling(id: string) { create(nodeLocation(forest, id)!.parentId, id); }
+  function sibling(id: string) { create(nodeLocation(outline, id)!.parentId, id); }
   function applyMove(next: Forest, id: string, edit = false) {
-    if (next === forest) return;
-    change(next);
-    const nextScope = viewRootId ? findNode(next, viewRootId) : undefined;
-    const inView = visibleNodes(nextScope ? [nextScope] : next, collapsed).some(n => n.id === id);
+    if (!change(next)) return;
+    const rows = projectRows(next);
+    const nextScope = viewRootId ? findNode(rows, viewRootId) : undefined;
+    const inView = visibleNodes(nextScope ? [nextScope] : rows, collapsed).some(n => n.id === id);
     if (inView) { focus(id, edit); setMovedId(null); }
     else {
       setEditingId(null); setMovedId(id);
@@ -507,12 +562,15 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
     }
   }
   function move(id: string, direction: OutlineMove, edit = false) {
-    const next = outlineMove(forest, id, direction, outline);
+    const parent = view && nodeLocation(outline, id)?.parentId;
+    if (fixedRoot(id) || (direction === 'outdent' && parent && fixedRoot(parent))) return;
+    const next = outlineMove(forest, taskId(id), direction, filtered);
     // Indenting while editing should expose the new parent without expanding unrelated branches.
     if (edit && next !== forest) {
-      expandPath(next, id);
-      change(next);
-      if (viewRootId && !findNode(findNode(next, viewRootId)?.children ?? [], id) && id !== viewRootId) {
+      if (!change(next)) return;
+      const rows = projectRows(next);
+      expandPath(rows, id);
+      if (viewRootId && !findNode(findNode(rows, viewRootId)?.children ?? [], id) && id !== viewRootId) {
         setEditingId(null); setMovedId(id); focus(viewRootId);
       } else focus(id, true);
     } else applyMove(next, id, edit);
@@ -525,29 +583,32 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
   function toggleFold(id: string, close: boolean) {
     const next = new Set(collapsed); if (close) next.add(id); else next.delete(id);
     if (!close) {
-      const node = findNode(forest, id);
+      const node = findNode(outline, id);
       if (node) expandToFirstUnchecked(node, next);
     }
     setCollapsed(next);
-    if (close && selectedId && findNode(findNode(forest, id)?.children ?? [], selectedId)) focus(id);
+    if (close && selectedId && findNode(findNode(outline, id)?.children ?? [], selectedId)) focus(id);
   }
   function remove(id: string, preferPrevious = false, keepChildren = false) {
-    const path = nodePath(forest, id);
-    const location = nodeLocation(forest, id)!;
-    const next = keepChildren ? deleteCell(forest, id) : deleteNode(forest, id);
+    if (fixedRoot(id) || (view && !findNode(outline, id))) return;
+    const path = nodePath(view ? outline : forest, id);
+    const location = nodeLocation(view ? outline : forest, id)!;
+    const next = keepChildren ? deleteCell(forest, taskId(id)) : deleteNode(forest, taskId(id));
     const previous = location.siblings[location.index - 1]?.id;
     const following = (keepChildren ? location.siblings[location.index].children[0]?.id : undefined) ?? location.siblings[location.index + 1]?.id;
     const target = preferPrevious ? previous ?? location.parentId ?? following : following ?? previous ?? location.parentId;
-    change(next); setPendingDelete(null); setEditingId(null);
-    if (viewRootId && !findNode(next, viewRootId)) setViewRootId(path.at(-2)?.id ?? null);
+    if (!change(next)) return;
+    setPendingDelete(null); setEditingId(null);
+    if (viewRootId && !findNode(projectRows(next), viewRootId)) setViewRootId(path.at(-2)?.id ?? null);
     if (target) focus(target); else { setSelectedId(null); setSelectedIds(new Set()); setSelectionAnchor(null); setFocusRequest({ id: '', edit: false }); }
     setNotice(keepChildren ? 'Cell deleted; children promoted in place. Undo restores it.' : 'Subtree deleted. Undo restores it, including descendants.');
   }
   function requestDelete(id: string) {
-    if (findNode(forest, id)!.children.length) setPendingDelete(id); else remove(id);
+    if (fixedRoot(id)) return;
+    if (findNode(forest, taskId(id))!.children.length) setPendingDelete(id); else remove(id);
   }
   const workspaceName = host?.name ?? space?.index.spaces.find(item => item.id === spaceId)?.name ?? 'backup';
-  const pdfSelection = useMemo(() => selectedId ? nodePath(forest, selectedId) : [], [forest, selectedId]);
+  const pdfSelection = useMemo(() => selectedId && !view ? nodePath(forest, selectedId) : [], [forest, selectedId, view]);
   const pdfRoot = pdfScope === 'project' ? pdfSelection[0] : pdfSelection.at(-1);
   async function exportPdf(id?: string) {
     if (rendering || !forest.length) return;
@@ -626,22 +687,28 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
     event.preventDefault();
     try {
       if (operation === 'paste') {
+        if (view && (!id || fixedRoot(id))) return;
         const incoming = readClipboardTree(event.clipboardData.getData(TREE_CLIPBOARD_TYPE), event.clipboardData.getData('text/plain'));
         const cutToken = event.clipboardData.getData(CUT_CLIPBOARD_TYPE);
         // Some browsers expose only plain text on paste. Match our exact pending
         // Markdown snapshot in that case; unrelated clipboard contents stay copies.
         const moving = pendingCut && (cutToken ? cutToken === pendingCut.token : event.clipboardData.getData('text/plain') === pendingCut.text);
-        const result = moving ? moveSelection(forest, pendingCut.ids, id) : pasteTree(forest, incoming, id);
-        change(result.forest);
-        setCatalog(current => mergeCatalog(current, discoverTools(incoming)));
-        if (id === viewRootId || (moving && viewRootId && pendingCut.ids.has(viewRootId))) setViewRootId(nodeLocation(result.forest, result.id)?.parentId ?? null);
-        else if (viewRootId && !nodePath(result.forest, result.id).some(node => node.id === viewRootId)) setViewRootId(null);
-        expandPath(result.forest, result.id);
-        focus(result.id);
-        setSelectedIds(new Set(result.ids));
+        const after = id && taskId(id);
+        const result = moving ? moveSelection(forest, pendingCut.ids, after) : pasteTree(forest, incoming, after);
+        if (!change(result.forest)) return;
+        if (!view) setCatalog(current => mergeCatalog(current, discoverTools(incoming)));
+        const rows = projectRows(result.forest);
+        const ids = result.ids.map(item => id ? rowId(item, id) : item);
+        if (id === viewRootId || (moving && viewRootId && pendingCut.ids.has(taskId(viewRootId)))) setViewRootId(nodeLocation(rows, ids[0])?.parentId ?? null);
+        else if (viewRootId && !nodePath(rows, ids[0]).some(node => node.id === viewRootId)) setViewRootId(null);
+        expandPath(rows, ids[0]);
+        focus(ids[0]);
+        setSelectedIds(new Set(ids));
         setNotice('Tasks pasted. Undo is available.');
       } else {
-        const nodes = selectedRoots(forest, id && !selectedIds.has(id) ? new Set([id]) : selectedIds);
+        const rows = id && !selectedIds.has(id) ? new Set([id]) : selectedIds;
+        if (operation === 'cut' && [...rows].some(fixedRoot)) return;
+        const nodes = selectedRoots(forest, new Set([...rows].map(taskId)));
         if (!nodes.length) return;
         // Write both formats before cutting; clipboard failures leave tasks intact.
         const text = exportMarkdown(nodes);
@@ -723,9 +790,9 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
           input.setSelectionRange(characters[Math.max(0, characters.length - 3)].index, end);
         }
       }
-      if (event.key === 'Backspace' && !event.shiftKey && findNode(forest, id)?.title === '') {
+      if (event.key === 'Backspace' && !event.shiftKey && findNode(forest, taskId(id))?.title === '') {
         event.preventDefault();
-        if (findNode(forest, id)!.children.length) requestDelete(id);
+        if (findNode(forest, taskId(id))!.children.length) requestDelete(id);
         else remove(id, true);
       }
       else if (event.key === 'Enter') {
@@ -750,7 +817,7 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
       case 'ArrowLeft': {
         event.preventDefault();
         if (node.children.length && !collapsed.has(id)) toggleFold(id, true);
-        else { const parent = nodeLocation(forest, id)?.parentId; if (parent && visible.some(n => n.id === parent)) focus(parent); }
+        else { const parent = nodeLocation(outline, id)?.parentId; if (parent && visible.some(n => n.id === parent)) focus(parent); }
         break;
       }
       case 'ArrowRight':
@@ -760,24 +827,24 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
         break;
       case 'Enter': case 'F2': event.preventDefault(); focus(id, true); break;
       case 'm': case 'M': {
-        if (!space || space.index.spaces.length < 2) return;
+        if (view || !space || space.index.spaces.length < 2) return;
         event.preventDefault();
         event.currentTarget.querySelector<HTMLButtonElement>('.space-tabs [data-space-id]')?.focus();
         break;
       }
       case 'f': case 'F': event.preventDefault(); zoom(id); break;
-      case 'h': case 'H': event.preventDefault(); if (!event.repeat) change(toggleVisibility(forest, id)); break;
+      case 'h': case 'H': event.preventDefault(); if (!event.repeat) change(toggleVisibility(forest, taskId(id))); break;
       case 'q': case 'Q': event.preventDefault(); setAnnotation({ id, anchor: target, kind: 'tag' }); break;
       case 't': case 'T': event.preventDefault(); setAnnotation({ id, anchor: target, kind: 'tools' }); break;
       case 'b': case 'B': event.preventDefault(); sibling(id); break;
       case 'c': case 'C': event.preventDefault(); create(id, undefined, true); break;
-      case ' ': event.preventDefault(); change(toggleCompletion(forest, id)); break;
+      case ' ': event.preventDefault(); change(toggleCompletion(forest, taskId(id))); break;
       case 'Backspace': event.preventDefault(); remove(id, backwardBackspace.current); break;
       case 'Delete':
         event.preventDefault();
         if (event.shiftKey) remove(id, false, true); else requestDelete(id);
         break;
-      case 'Escape': if (viewRootId) { event.preventDefault(); zoom(nodeLocation(forest, viewRootId)?.parentId ?? null); } break;
+      case 'Escape': if (viewRootId) { event.preventDefault(); zoom(nodeLocation(outline, viewRootId)?.parentId ?? null); } break;
     }
   }
   function closeAnnotation(restoreFocus = true) {
@@ -786,7 +853,7 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
   }
 
   function assignTools(id: string, tools: string[]) {
-    change(updateNode(forest, id, node => {
+    change(updateNode(forest, taskId(id), node => {
       const { tool, tools: previous, ...rest } = node;
       return { ...rest, ...toolFields(tools) };
     }));
@@ -796,13 +863,13 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
 
   function dropAction(id: string, action: string, anchor: HTMLElement) {
     if (action === 'focus') zoom(id);
-    else if (action === 'pdf') void exportPdf(id);
-    else if (action === 'archive' || action === 'hide') change(toggleVisibility(forest, id));
+    else if (action === 'pdf') void exportPdf(taskId(id));
+    else if (action === 'archive' || action === 'hide') change(toggleVisibility(forest, taskId(id)));
     else if (action === 'cell' || action === 'subtree') remove(id, false, action === 'cell');
     else if (action === 'create' || action === 'tag') setAnnotation({ id, anchor, kind: action });
     else if (action.startsWith('tool:')) {
       const name = action.slice(5);
-      const tools = taskTools(findNode(forest, id)!);
+      const tools = taskTools(findNode(forest, taskId(id))!);
       const rest = tools.filter(tool => toolKey(tool) !== toolKey(name));
       assignTools(id, rest.length === tools.length ? [...tools, name] : rest);
     }
@@ -820,12 +887,13 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
     const row = hit?.closest<HTMLElement>('[data-row-id]');
     const id = tail?.dataset.tailId ?? row?.dataset.rowId;
     const sourceId = pointer.current?.id;
-    const source = sourceId ? findNode(forest, sourceId) : undefined;
+    const source = sourceId ? findNode(forest, taskId(sourceId)) : undefined;
     let next: Drop | null = null;
-    if (id && source && id !== sourceId && !findNode(source.children, id)) {
+    if (id && source && sourceId && !fixedRoot(sourceId) && !findNode([source], taskId(id))) {
       const rect = row?.getBoundingClientRect();
       const ratio = rect ? (y - rect.top) / rect.height : 1;
       next = { id, position: tail ? 'after' : ratio < .25 ? 'before' : ratio > .75 ? 'after' : 'inside' };
+      if (fixedRoot(id) && next.position !== 'inside') next = null;
     }
     if (next?.id !== dropRef.current?.id || next?.position !== dropRef.current?.position) {
       dropRef.current = next; setDrop(next);
@@ -869,7 +937,10 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
       if (action) dropAction(current.id, action, event.currentTarget as HTMLElement);
       else if (date) arrangeQueue(date, current.entry);
       else if (destination) moveToWorkspace(current.id, destination);
-      else if (!current.entry && target) applyMove(moveRelative(forest, current.id, target.id, target.position), current.id);
+      else if (!current.entry && target) {
+        const id = taskId(current.id);
+        applyMove(moveRelative(forest, id, taskId(target.id), target.position), rowId(id, target.id));
+      }
     }
     endDrag();
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
@@ -900,7 +971,9 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
       const label = node.title || t("untitled task");
       const tag = queueTag(node);
       const tools = taskTools(node);
-      const project = level === 1 && (!scope || forest.some(root => root.id === node.id));
+      const id = taskId(node.id);
+      const entry = combined?.entries.get(id);
+      const project = level === 1 && ((!view && !scope) || forest.some(root => root.id === id));
       const marked = isMarked(node, project);
       const closed = collapsed.has(node.id);
       const preview = drop?.id === node.id ? `drop-${drop.position}` : '';
@@ -913,7 +986,7 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
         <div role="treeitem" aria-label={label} aria-description={deadlineHint} aria-level={level} aria-selected={selectedIds.has(node.id)}
           aria-expanded={node.children.length ? !closed : undefined} data-row-id={node.id}
           tabIndex={selectedId === node.id || (!selectedId && visible[0]?.id === node.id) ? 0 : -1}
-          className={`node ${node.done ? 'done' : ''} ${selectedIds.has(node.id) ? 'active' : ''} ${draggedId === node.id || (dropSpace && selectedIds.has(node.id)) ? 'dragging' : ''} ${pendingCut && nodePath(forest, node.id).some(ancestor => pendingCut.ids.has(ancestor.id)) ? 'pre-cut' : ''}`}
+          className={`node ${node.done ? 'done' : ''} ${selectedIds.has(node.id) ? 'active' : ''} ${draggedId === node.id || (dropSpace && selectedIds.has(node.id)) ? 'dragging' : ''} ${pendingCut && nodePath(forest, id).some(ancestor => pendingCut.ids.has(ancestor.id)) ? 'pre-cut' : ''}`}
           onFocusCapture={() => rowFocused(node.id)}
           onPointerDownCapture={event => {
             if (!editingId && (event.ctrlKey || event.metaKey || event.shiftKey)) { event.preventDefault(); event.stopPropagation(); }
@@ -930,7 +1003,7 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
             onPreview={active => setCompletionPreview(current => active ? node.id : current === node.id ? null : current)}
             expanded={!closed} hasChildren={!!node.children.length}
             setExpanded={expanded => toggleFold(node.id, !expanded)}
-            toggleDone={() => change(toggleCompletion(forest, node.id))}
+            toggleDone={() => change(toggleCompletion(forest, id))}
             ignoreClick={() => suppressControlClick.current === node.id}
             onPointerDown={event => pointerDown(event, node.id)} onPointerMove={pointerMove} onPointerUp={pointerUp}
             onPointerCancel={endDrag} onLostPointerCapture={endDrag} />
@@ -940,7 +1013,8 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
               value={node.title} onClick={() => focus(node.id, true)}
               onBlur={() => { editGroup.current = null; setEditingId(current => current === node.id ? null : current); }}
               onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => { composing.current = false; }}
-              onChange={event => change(updateNode(forest, node.id, n => ({ ...n, title: event.target.value })), node.id)} />
+              onChange={event => change(updateNode(forest, id, n => ({ ...n, title: event.target.value })), node.id)} />
+            {level === 1 && entry && <span className="source-workspace" title={entry.source.name}>{entry.source.name}</span>}
             {marked && <span className="visibility-tag">{t(project ? 'Archived' : 'Hidden')}</span>}
             {(tag || tools.length > 0) && <span className="tool-badges">
               {tag && <span className={`tool-badge tool-color-${toolColor(tag)}`} title={t('Queue tag') + ' · ' + tag}>#{tag}</span>}
@@ -953,9 +1027,9 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
         </div>
         {gantt && <GanttTrack node={node} axis={timeline.axis} today={today}
           update={edit => {
-            const source = queue.active;
-            const original = findNode(source.forest, node.id);
-            if (original) applyQueueChanges(changePlan(queue.sources, { source, node: original }, edit));
+            const source = entry?.source ?? queue.active;
+            const original = entry?.node ?? findNode(source.forest, id);
+            if (original) applyWorkspaceChanges(changePlan(queue.sources, { source, node: original }, edit));
           }} />}
         </div>
         {node.children.length > 0 && !closed && renderNodes(node.children, level + 1, earliest)}
@@ -967,7 +1041,7 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
   function depth(nodes: Forest): number {
     return nodes.reduce((level, node) => Math.max(level, collapsed.has(node.id) ? 1 : depth(node.children) + 1), 0);
   }
-  const annotatedNode = annotation && findNode(forest, annotation.id);
+  const annotatedNode = annotation && findNode(forest, taskId(annotation.id));
   const destination = space?.index.spaces.find(item => item.id === transfer?.destination);
   const dropName = space?.index.spaces.find(item => item.id === dropSpace)?.name ?? t('New workspace');
   const movePrompt = selectedIds.size > 1
@@ -1010,9 +1084,11 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
           <button className="deadline-trigger" aria-label={t('Deadlines')} title={t('Deadlines')} aria-pressed={!gantt && panel === 'deadlines'}
             onClick={() => { setPanel(!gantt && panel === 'deadlines' ? null : 'deadlines'); setGantt(false); }}><EditorIcon name="flag" /><span>{t('Deadlines')}</span></button>
         </div>
-        <SettingsPanel tools={<ToolCatalogSettings names={toolOptions} manual={catalog.manual} onChange={setCatalog} />}>
+        <SettingsPanel tools={!view && <ToolCatalogSettings names={toolOptions} manual={catalog.manual} onChange={setCatalog} />}>
+          {!view && <>
           <input ref={markdownInput} type="file" hidden accept=".md,.markdown,text/markdown,text/plain" aria-label={t("Markdown import")} onChange={event => { const file = event.target.files?.[0]; if (file) void readBackup(file, 'md'); event.target.value = ''; }} />
           <input ref={fileInput} type="file" hidden accept=".json,application/json" aria-label={t("JSON backup")} onChange={event => { const file = event.target.files?.[0]; if (file) void readBackup(file, 'json'); event.target.value = ''; }} />
+          </>}
           <fieldset><legend>{t("Tree display")}</legend>
             <button aria-pressed={directoryGuides} onClick={() => setDirectoryGuides(current => !current)}>{t("Directory guides")}</button>
             {directoryGuides && <button aria-pressed={ancestorTitles} onClick={() => setAncestorTitles(current => !current)}>{t("Ancestor titles")}</button>}
@@ -1037,7 +1113,7 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
               </select>
             </label>)}
           </fieldset>
-          <fieldset className="files"><legend>{t("Import and export")}</legend>
+          {!view && <fieldset className="files"><legend>{t("Import and export")}</legend>
             <label>{t("Import mode")}<select aria-label={t("Import mode")} value={importMode} onChange={event => setImportMode(event.target.value as 'replace' | 'append')}><option value="replace">{t("Replace tree")}</option><option value="append">{t("Append roots")}</option></select></label>
             {space && <label>{t('Export scope')}
               <select aria-label={t('Export scope')} value={exportAll ? 'all' : 'current'} onChange={e => setExportAll(e.target.value === 'all')}>
@@ -1071,7 +1147,7 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
                 onClick={() => void exportPdf(pdfScope === 'all' ? undefined : pdfRoot?.id)}>{rendering ? '…' : t('Export')}</button>
             </div>
             <small>{t('PDF includes folded and hidden tasks.')}</small>
-          </fieldset>
+          </fieldset>}
         </SettingsPanel>
         </>}
       </div>}
@@ -1079,11 +1155,11 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
     {annotation && annotatedNode && (annotation.kind === 'tag' ? <QueueTagEditor key={annotation.id} anchor={annotation.anchor}
       initial={queueTag(annotatedNode)} onClose={closeAnnotation}
       onSave={tag => {
-        if (queueTag(annotatedNode) !== tag) change(updateNode(forest, annotation.id, n => setQueueTag(n, tag)));
+        if (queueTag(annotatedNode) !== tag) change(updateNode(forest, taskId(annotation.id), n => setQueueTag(n, tag)));
         closeAnnotation();
       }} /> : <ToolEditor key={annotation.id} anchor={annotation.anchor} createOnly={annotation.kind === 'create'}
       initial={taskTools(annotatedNode)} options={toolOptions}
-      onCreate={name => setCatalog(current => mergeCatalog(current, [name]))}
+      onCreate={name => { if (!view) setCatalog(current => mergeCatalog(current, [name])); }}
       onClose={closeAnnotation}
       onSave={tools => assignTools(annotation.id, tools)} />)}
     {host?.toolbar}
@@ -1092,11 +1168,12 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
       onRenameProject={(project, title) => {
         const source = queue.sources.find(s => s.id === project.workspace);
         if (!source || !source.forest.some(n => n.id === project.id && n.title === project.title)) return false;
-        return applyQueueChanges(new Map([[source, updateNode(source.forest, project.id, node => ({ ...node, title }))]]));
+        return applyWorkspaceChanges(new Map([[source, updateNode(source.forest, project.id, node => ({ ...node, title }))]]));
       }}
       onClose={closePage} onReveal={revealFromPage} /> : <>
     {space && !fullPage && <WorkspaceSwitcher index={space.index} tabScroll={space.tabScroll} lastClick={space.lastClick}
-      canDelete={!initial.error && !saveError} onUpdate={switchSpace} receiving={!!draggedId} dropSpace={dropSpace}
+      view={space.view} onView={next => { if (!initial.error && !saveError) space.switchView(next, session()); }}
+      canDelete={!initial.error && !saveError} onUpdate={switchSpace} receiving={!view && !!draggedId} dropSpace={dropSpace}
       onMove={id => { if (selectedId) moveToWorkspace(selectedId, id); }}
       onEscape={() => setFocusRequest({ id: selectedId ?? '', edit: false })} />}
     {transfer && <div className="move-feedback" role={transfer.error ? 'alert' : 'status'}>
@@ -1141,19 +1218,21 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
           }}>{importMode === 'append' ? t("Append tasks") : forest.length ? t("Replace tree") : t("Import tree")}</button>
           <button onClick={() => { importVersion.current++; setPendingImport(null); }}>{t("Cancel import")}</button>
         </section>}
-        {deletion && <section className="warning" aria-label={t("Delete confirmation")}><p>{t('Delete “{title}” and its {count} descendants? Undo can recover them during this session.', { title: deletion.title || t('Untitled task'), count: flatten(deletion.children).length })}</p>
-          <button onClick={() => remove(deletion.id)}>{t("Delete with descendants")}</button><button onClick={() => { setPendingDelete(null); focus(deletion.id); }}>{t("Cancel deletion")}</button></section>}
+        {deletion && pendingDelete && <section className="warning" aria-label={t("Delete confirmation")}><p>{t('Delete “{title}” and its {count} descendants? Undo can recover them during this session.', { title: deletion.title || t('Untitled task'), count: flatten(deletion.children).length })}</p>
+          <button onClick={() => remove(pendingDelete)}>{t("Delete with descendants")}</button><button onClick={() => { setPendingDelete(null); focus(pendingDelete); }}>{t("Cancel deletion")}</button></section>}
         {scope && <nav aria-label={t("Subtree navigation")}><button onClick={() => zoom(null)}>{t("All tasks")}</button>
           {scopePath.map(node => <span key={node.id}> / <button aria-current={node.id === viewRootId ? 'page' : undefined} onClick={() => zoom(node.id)}>{node.title || t("Untitled task")}</button></span>)}
         </nav>}
-        {movedId && findNode(forest, movedId) && <button className="goto" onClick={() => { setViewRootId(null); expandPath(forest, movedId); focus(movedId); setMovedId(null); }}>{t("Go to moved node")}</button>}
-        {!!forest.length && !shown.length && <p className="hidden-projects">{t('All projects are hidden. Change Finished projects in Settings to show them.')}</p>}
+        {movedId && findNode(outline, movedId) && <button className="goto" onClick={() => { setViewRootId(null); expandPath(outline, movedId); focus(movedId); setMovedId(null); }}>{t("Go to moved node")}</button>}
+        {view && queue.unavailable.length > 0 && <p role="alert">{t('Could not read {names}', { names: queue.unavailable.join(', ') })}</p>}
+        {!shown.length && (view || forest.length > 0) && <p className="hidden-projects">{t(view === 'deadlines' ? 'No visible tasks have a deadline.' :
+          !forest.length ? 'Create a project in a workspace to see it here.' : 'All projects are hidden. Change Finished projects in Settings to show them.')}</p>}
         {shown.length > 0 && <div className="tree-scroll" ref={timeline.viewport}
           style={gantt ? { '--tree-width': (260 + depth(shown) * 23) * 2.5 + 'px' } as CSSProperties : undefined}>
           {gantt && <GanttHeader view={timeline} today={today} />}
           {renderNodes(shown, 1, deadlineAboveScope)}
         </div>}
-        <div className={forest.length ? 'add-task' : 'empty'}>
+        {(!view || scope) && <div className={forest.length ? 'add-task' : 'empty'}>
           {!forest.length && <>
             <svg className="empty-tree" viewBox="0 0 116 86" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M21 22v39q0 6 6 6h14M21 42h20" />
@@ -1166,22 +1245,23 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
           </>}
           <button className="primary" onClick={() => create(scope?.id ?? null)}>{scope ? t("+ Add task in this subtree") : t("+ Add root task")}</button>
           {!forest.length && <button onClick={() => markdownInput.current?.click()}>{t("Import from Markdown")}</button>}
-        </div>
-        {dragged && <DragActions node={dragged} project={forest.includes(dragged)} options={toolOptions} target={action}
+        </div>}
+        {dragged && <DragActions node={dragged} fixed={!!draggedId && fixedRoot(draggedId)} project={forest.includes(dragged)} options={toolOptions} target={action}
           above={(pointer.current?.startY ?? 0) > innerHeight - 185}
           status={action === 'tag' ? t('Shown on this task and its descendants in the queue.') :
             action === 'pdf' ? t('PDF includes folded and hidden tasks.') :
             action === 'cell' && dragged.children.length ? t('Keep children in place') :
             action === 'subtree' ? t('Remove {count} tasks', { count: flatten([dragged]).length }) :
             queueDrop ? t(panel === 'deadlines' ? 'Set deadline for {day}' : 'Schedule on {day}', { day: queueDrop.day }) : dropSpace ? movePrompt :
-            drop ? t('Drop {position} {title}', { position: t(drop.position), title: findNode(forest, drop.id)?.title || t('untitled task') }) :
+            drop ? t('Drop {position} {title}', { position: t(drop.position), title: findNode(outline, drop.id)?.title || t('untitled task') }) :
             t('Drop to apply · Esc to cancel')} />}
       </section>
       {panel && !gantt && <TimeQueue key={panel} {...queue} view={queueView} drop={queueDrop} dragging={queueDrag}
         today={today} fullPage={fullPage} onResize={() => { setFullPage(!fullPage); setEditingId(null); setAnnotation(null); }}
         draggedTask={queueDrag?.node ?? dragged}
         foldedDays={foldedDays} onToggleDay={toggleDay}
-        selected={selectedIds} onArrange={arrangeQueue} onComplete={completeQueuedTask} onReveal={revealTask} leafDrawings={leafDrawings}
+        selected={new Set([...selectedTasks].map(id => combined ? combined.entries.get(id)?.node : findNode(localForest, id)).filter(node => !!node))}
+        onArrange={arrangeQueue} onComplete={completeQueuedTask} onReveal={revealTask} leafDrawings={leafDrawings}
         onPointerDown={(event, item) => pointerDown(event, item.node.id, item)}
         onPointerMove={pointerMove} onPointerUp={pointerUp} onCancel={endDrag}
         ignoreClick={id => suppressControlClick.current === id} />}

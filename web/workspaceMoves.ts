@@ -41,11 +41,18 @@ type SessionEdit = { id: string; before: Session; after: Session };
 function saveEdits(index: Workspaces, sessions: Map<string, Session>, edits: SessionEdit[], projects?: ProjectMove[]) {
   const { spaces } = loadWorkspaces(localStorage);
   if (JSON.stringify(spaces) !== JSON.stringify(index.spaces)) throw new Error('Workspace list changed.');
-  const writes = edits.map(({ id, before, after }) => {
+  // A move between projected roots can start in any workspace. Save the
+  // receiving forest first, including on undo and redo.
+  function growth({ before, after }: SessionEdit) {
+    return visibleNodes(after.current.forest, new Set()).length - visibleNodes(before.current.forest, new Set()).length;
+  }
+  const ordered = edits.length > 1 ? [...edits].sort((a, b) => growth(b) - growth(a)) : edits;
+  const writes = ordered.flatMap(({ id, before, after }) => {
     if (!spaces.some(space => space.id === id) ||
         serializeForest(loadForest(localStorage, id)) !== serializeForest(before.current.forest)) {
       throw new Error('Workspace changed.');
     }
+    if (before.current.forest === after.current.forest) return [];
     const key = workspaceKey(STORAGE_KEY, id);
     return { key, original: localStorage.getItem(key), value: serializeForest(after.current.forest) };
   });
@@ -79,9 +86,8 @@ function resume(cached: Session | undefined, forest: Forest) {
   return cached && serializeForest(cached.current.forest) === serializeForest(forest) ? cached : openSession(forest);
 }
 
-// Editing a queue entry from another workspace should be undoable from
-// either workspace, without changing tabs or the current tree selection.
-export function editQueue(index: Workspaces, sessions: Map<string, Session>, active: Session, changes: QueueChanges) {
+// Queue, Gantt and combined outline edits share one undo step across workspaces.
+export function editWorkspaces(index: Workspaces, sessions: Map<string, Session>, active: Session, changes: QueueChanges, typing = false) {
   const edits = new Map([[index.active, { before: active, forest: active.current.forest }]]);
   for (const [source, forest] of changes) {
     const id = source.id!;
@@ -89,8 +95,12 @@ export function editQueue(index: Workspaces, sessions: Map<string, Session>, act
     edits.set(id, { before, forest });
   }
   const move = { workspaces: [...edits.keys()] };
+  const last = active.past.at(-1)?.move;
+  const extend = typing && last && 'workspaces' in last && last.workspaces.length === edits.size &&
+    last.workspaces.every(id => edits.get(id)?.before.past.at(-1)?.move === last);
   return saveEdits(index, sessions, [...edits].map(([id, { before, forest }]) => ({
-    id, before, after: record(before, { ...before.current, forest }, move),
+    id, before, after: extend ? { ...before, current: { ...before.current, forest } } :
+      record(before, { ...before.current, forest }, move),
   })));
 }
 

@@ -54,7 +54,7 @@
 * { box-sizing: border-box; }
 /* VS Code sets its own foreground, background and font on body. */
 body { margin: 0; color: var(--text); background: var(--page); font: inherit; }
-main { max-width: 980px; margin: auto; padding: 26px clamp(12px, 4vw, 36px); }
+main { container-type: inline-size; max-width: 980px; margin: auto; padding: 26px clamp(12px, 4vw, 36px); }
 h1, h2, h3, p { margin: 0; }
 h2 { font-size: 16px; }
 button, select { font: inherit; font-size: 13px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); color: var(--text); padding: 7px 12px; cursor: pointer; white-space: nowrap; }
@@ -298,6 +298,11 @@ summary:hover { color: var(--accent); }
 
 /* Task drags target tabs. Tab drags target insertion gaps or the delete strip. */
 .space-strip { position: sticky; top: 0; z-index: 8; display: flex; align-items: center; gap: 8px; padding: 8px 0 12px; background: var(--page); }
+.space-views { display: flex; padding-right: 8px; border-right: 1px solid var(--border); }
+.space-views button { font-size: 14px; font-weight: 500; padding: 6px 9px; border: 0; background: transparent; color: var(--muted); white-space: nowrap; }
+.space-views button[aria-current] { font-weight: 700; color: var(--accent); background: var(--selection); }
+.space-views:has([aria-current]) + .space-tabs .space-tab { cursor: pointer; }
+.source-workspace { max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; }
 /* Reserve the active label width so switching leaves neighboring tabs in place. */
 .space-tabs { display: flex; align-items: center; gap: 4px; padding: 4px; margin: -4px; overflow-x: auto; scrollbar-width: thin; }
 
@@ -343,6 +348,11 @@ summary:hover { color: var(--accent); }
   .empty button { padding-inline: 10px; }
 }
 @container (max-width: 470px) {
+  .space-strip { flex-wrap: wrap; }
+  .space-views { width: 100%; border-right: none; }
+  .space-tabs { max-width: calc(100% - 40px); }
+  .space-strip ~ .editor-layout .node { scroll-margin-top: 106px; }
+  .source-workspace { max-width: 100%; padding-left: 5px; }
   .task-label { display: flex; flex-direction: column; flex: 1; min-width: 0; padding-block: 4px; }
   .task-label .title { width: 100%; flex: auto; }
   .tool-badges { max-width: 100%; padding-left: 5px; }
