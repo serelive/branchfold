@@ -19,8 +19,8 @@ import { PreferencesProvider, useUI, type DeadlineDisplay } from './preferences'
 import EditorIcon from './EditorIcon';
 import ShortcutGuide from './ShortcutGuide';
 import SettingsPanel from './SettingsPanel';
-import { GanttDeadlines, GanttHeader, GanttTrack, useTimeline } from './GanttChart';
-import { changePlan } from './gantt';
+import { GanttCurrent, GanttDeadlines, GanttHeader, GanttTrack, useTimeline } from './GanttChart';
+import { changePlan, dayOf, localTick } from './gantt';
 import GoalMap from './GoalMap';
 import { browserExport, exportNodes, previewRestore, readBackupFile } from './backup';
 import type { Graph } from './goals';
@@ -131,10 +131,22 @@ function BrowserEditor(queue: QueueProps) {
 
 function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queueView }: AppProps & QueueProps & { space?: BrowserSpace }) {
   const { t, filters, setFilter, deadlineDisplay, setDeadlineDisplay } = useUI();
-  const [today, setToday] = useState(() => localDay());
+  const [now, setNow] = useState(() => localTick());
+  const today = dayOf(now);
   useEffect(() => {
-    const tick = setInterval(() => setToday(localDay()), 60000);
-    return () => clearInterval(tick);
+    let timer: number;
+    function refresh() {
+      window.clearTimeout(timer);
+      setNow(localTick());
+      const quarter = 15 * 60 * 1000;
+      timer = window.setTimeout(refresh, quarter - Date.now() % quarter);
+    }
+    refresh();
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
   }, []);
   function countdown(days: number) {
     if (!days) return t('Today');
@@ -233,7 +245,7 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
   const deadlineAboveScope = scopePath.slice(0, -1).reduce<string | undefined>(
     (earliest, node) => earliestDeadline(earliest, dateFor(node, 'deadlines')), undefined);
   const shown = scope ? [scope] : displayForest;
-  const timeline = useTimeline(today, gantt && !goalsOpen && !!shown.length);
+  const timeline = useTimeline(now, gantt && !goalsOpen && !!shown.length);
   const selectedPath = new Set(selectedId ? nodePath(shown, selectedId).map(node => node.id) : []);
   const visible = visibleNodes(shown, collapsed);
   const dragged = draggedId ? findNode(forest, draggedId) : undefined;
@@ -877,7 +889,9 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
   function renderNodes(nodes: Forest, level: number, ancestorDeadline: string | undefined) {
     const ancestorHint = deadlineDisplay !== 'hide' && ancestorDeadline ? t('Earliest ancestor deadline: {day}', { day: ancestorDeadline }) : undefined;
     const pathIndex = nodes.findIndex(node => selectedPath.has(node.id));
-    return <ul className="nodes" role={level === 1 ? 'tree' : 'group'} aria-label={level === 1 ? t("Outline") : undefined} aria-multiselectable={level === 1 ? true : undefined}>{nodes.map((node, index) => {
+    return <ul className="nodes" role={level === 1 ? 'tree' : 'group'} aria-label={level === 1 ? t("Outline") : undefined} aria-multiselectable={level === 1 ? true : undefined}>
+      {gantt && level === 1 && <GanttCurrent view={timeline} />}
+      {nodes.map((node, index) => {
       const deadline = deadlineDisplay === 'hide' ? undefined : dateFor(node, 'deadlines');
       const earliest = earliestDeadline(ancestorDeadline, deadline);
       const days = earliest && deadlineDisplay === 'days' ? daysBetween(today, earliest) : undefined;

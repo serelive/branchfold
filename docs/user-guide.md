@@ -97,10 +97,13 @@ For a single day, drag from the divider immediately before that date to the one 
 To enter dates directly, hover over a timeline row and choose **+** or **…**, or click a circular handle. Choose **Start** or **End**, enter a date and optionally a local time in 15-minute steps, then **Save**. Repeat for the other endpoint. Leave the time blank for a whole-day boundary.
 
 - Drag the left circle to change the start in **Queue**. Clearing the start removes the Queue entry.
-- Drag the right circle to change the optional planned end. A pale circle marks an unset endpoint. A green line joins the two dates.
+- Drag the right circle to change the optional planned end. Each circle represents a date you set. A green line joins the two dates.
 - With a circle focused, press **←** or **→** to move one day. Hold **Shift** to move 15 minutes. Press **Delete** to clear that endpoint.
+- Click the green line or focus either circle and press **Backspace** to clear both dates and remove the Queue entry. The task and deadline stay in place. **Ctrl+Z** restores the interval.
 
-A **brown bar** at the end of a due day spans the task and its visible descendants. Nested deadlines each have their own bar. A red cap indicates that the task’s plan runs late. Change the due date in **Deadlines**.
+The **full-height brown line** marks the start of the current period in the lower header. It usually marks the start of today. Choose **Today** to bring it back into view.
+
+A **brown bar** at the end of a due day spans the task and its visible descendants. A deadline alone adds no planning circles. Nested deadlines each have their own bar. A red cap indicates that the task’s plan runs late. Change the due date in **Deadlines**.
 
 Enable **Descendant intervals** to see smaller lines below each ancestor’s plan. Hover over a line to identify the task. Folding a branch keeps these lines visible. The option starts off and Branchfold remembers your choice locally.
 

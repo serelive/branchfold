@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from '../web/App';
 import { exportMarkdown, importMarkdown, treeSignature } from '../web/markdown';
@@ -464,9 +464,8 @@ it('edits and clears a planned end while retaining the deadline, schedule, tool 
   fireEvent.click(button('Gantt'));
   fireEvent.change(screen.getByLabelText('Jump to date'), { target: { value: day } });
   const end = () => screen.getByRole('button', { name: 'Planned end for Talk' });
-  fireEvent.keyDown(end(), { key: 'ArrowLeft' });
-  expect(loadForest(localStorage)).toEqual([item]);
-  fireEvent.click(end());
+  expect(screen.queryByRole('button', { name: 'Planned end for Talk' })).toBeNull();
+  fireEvent.click(button('Edit dates for Talk'));
   const input = document.querySelector('.gantt-field input')!;
   fireEvent.change(input, { target: { value: tomorrow } });
   fireEvent.click(screen.getByText('Save'));
@@ -479,7 +478,7 @@ it('edits and clears a planned end while retaining the deadline, schedule, tool 
   expect(document.querySelector('.gantt-deadline.late')).toBeTruthy();
   fireEvent.keyDown(end(), { key: 'Delete' });
   expect(loadForest(localStorage)).toEqual([item]);
-  fireEvent.keyDown(end(), { key: 'z', ctrlKey: true });
+  fireEvent.keyDown(button('Queue start for Talk'), { key: 'z', ctrlKey: true });
   expect(loadForest(localStorage)[0].metadata?.plannedEndDate).toBe('2028-03-02');
 });
 
@@ -507,4 +506,56 @@ it('keeps every ancestor deadline in focus and previews overlapping descendant p
   expect(screen.getByRole('img', { name: 'Paper · Due ' + day })).toBeTruthy();
   expect(screen.getByRole('img', { name: 'Section · Due ' + tomorrow })).toBeTruthy();
   expect(loadForest(localStorage)).toEqual([paper]);
+});
+
+it('shows the local period start at each resolution and advances across a quarter-hour boundary', () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date(2028, 1, 29, 9, 29, 59));
+    saveForest(localStorage, [task('Plan')]);
+    render(<App />);
+    fireEvent.click(button('Gantt'));
+    const current = () => document.querySelector<HTMLElement>('.time-lower .today')!;
+    const marker = () => document.querySelector<HTMLElement>('.gantt-current');
+    const aligned = () => expect(marker()?.style.left).toBe(Number(current().dataset.period) * 72 + 'px');
+    expect(current().dataset.date).toBe(day);
+    aligned();
+    fireEvent.click(current(), { detail: 0 });
+    expect(current().textContent).toBe('09:00');
+    aligned();
+    fireEvent.click(current(), { detail: 0 });
+    expect(current().textContent).toBe('09:15');
+    aligned();
+    act(() => vi.advanceTimersByTime(1000));
+    expect(current().textContent).toBe('09:30');
+    aligned();
+    fireEvent.change(button('Jump to date'), { target: { value: '2030-04-03' } });
+    expect(marker()).toBeNull();
+    fireEvent.click(screen.getByText('Today'));
+    aligned();
+    fireEvent.click(button('Coarser scale'));
+    expect(current().dataset.scale).toBe('Week');
+    aligned();
+  } finally {
+    cleanup();
+    vi.useRealTimers();
+  }
+});
+
+it('clears both interval endpoints together and keeps the deadline, task and descendants', () => {
+  const kept = { deadlineDate: tomorrow, deadlineOrder: 3, queueTag: 'Work', note: 'keep' };
+  const item = { ...task('Paper', [task('Revise')]), metadata: { ...kept,
+    queueDate: day, queueTime: '09:15', queueOrder: 5, plannedEndDate: tomorrow, plannedEndTime: '11:30' } };
+  saveForest(localStorage, [item]);
+  render(<App />);
+  fireEvent.click(button('Gantt'));
+  fireEvent.change(button('Jump to date'), { target: { value: day } });
+  for (const name of ['Interval for Paper', 'Queue start for Paper', 'Planned end for Paper']) {
+    fireEvent.keyDown(button(name), { key: 'Backspace' });
+    expect(loadForest(localStorage)).toEqual([{ ...item, metadata: kept }]);
+    expect(document.querySelector('.gantt-grip, .gantt-bar')).toBeNull();
+    expect(document.querySelector('.gantt-deadline')).toBeTruthy();
+    fireEvent.keyDown(document.activeElement!, { key: 'z', ctrlKey: true });
+    expect(loadForest(localStorage)).toEqual([item]);
+  }
 });

@@ -98,9 +98,9 @@ The [time axis](../web/timeline.ts) builds two header levels from the current da
 
 Each divider represents one time point shared by neighboring periods. A date-only start uses the opening boundary. An inclusive end or deadline uses the closing boundary. Explicit times retain their position within a compressed period. Holding a lower-header period for 450 ms expands it. Dragging before the hold completes still combines adjacent periods.
 
-Each deadline bar spans its owning branch. A focused subtree also renders the bars of ancestors above the focus. The optional descendant preview uses the filtered tree before folding and separates overlapping intervals into lanes. Both projections leave child metadata unchanged.
+The full-height line and the highlighted lower header share the period containing the local time. The clock refreshes at quarter-hour boundaries and when the page becomes visible. Each deadline bar spans its owning branch. A focused subtree also renders the bars of ancestors above the focus. The optional descendant preview uses the filtered tree before folding and separates overlapping intervals into lanes. Both projections leave child metadata unchanged.
 
-[Schedule edits](../web/gantt.ts) preview during a drag and commit once on release. Drawing between two squares updates both endpoints in one history entry. Changing the start day uses Queue placement and ranking. Changing only the time preserves the rank. The planned end and explicit deadline are independent. If a Queue edit puts the start after the end, the track flags the conflict and keeps both values.
+[Schedule edits](../web/gantt.ts) preview during a drag and commit once on release. Only explicit endpoints render handles. Drawing between two squares sets both endpoints together. Backspace on the line or a focused handle clears both in one history entry, while Delete clears the focused endpoint. Changing the start day uses Queue placement and ranking. Changing only the time preserves the rank. The planned end and explicit deadline are independent. If a Queue edit puts the start after the end, the track flags the conflict and keeps both values.
 
 ## Suggested tools
 

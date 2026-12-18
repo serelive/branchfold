@@ -710,7 +710,14 @@ def aligned(count):
  assert js('''const rows=[...document.querySelectorAll(".row-shell")];return rows.length===arguments[0] && rows.every(row=>{
  const a=row.querySelector(".node").getBoundingClientRect(), b=row.querySelector(".gantt-track").getBoundingClientRect();
  return Math.abs(a.y+a.height/2-b.y-b.height/2)<1 && Math.abs(b.x-document.querySelector(".time-header").getBoundingClientRect().x)<1})''', count)
+def current_line():
+ assert js('''const line=document.querySelector('.gantt-current').getBoundingClientRect();
+ const tracks=document.querySelectorAll('.gantt-track'), period=document.querySelector('.time-lower .today').getBoundingClientRect();
+ return Math.abs(line.left+line.width/2-period.left)<1 && Math.abs(line.top-tracks[0].getBoundingClientRect().top)<1 &&
+ line.bottom>=tracks[tracks.length-1].getBoundingClientRect().bottom-1''')
 aligned(5)
+current_line()
+assert not js('''return document.querySelector('[data-track="Send invitations"] .gantt-grip, [data-track="Review slides"] .gantt-grip.end')''')
 (ARTIFACTS/'gantt.png').write_bytes(base64.b64decode(req('/screenshot')))
 click('[data-row-id="Thesis"] .node-control')
 aligned(7)
@@ -740,6 +747,13 @@ click('.gantt-field .primary')
 assert first_plan()['plannedEndDate']==iso(5) and first_plan()['plannedEndTime']=='16:45' and first_plan()['deadlineDate']==iso(6),first_plan()
 print('PASS: Gantt alignment, dragging, time entry, undo and Queue dates')
 saved_plan=stored()
+click('[data-track="Draft abstract"] .gantt-bar')
+keys('\ue003')
+assert first_plan()=={'deadlineDate':iso(6),'deadlineOrder':2},first_plan()
+assert not js('''return document.querySelector('[data-track="Draft abstract"] .gantt-grip')''')
+keys(('\ue009','z'))
+assert stored()==saved_plan
+print('PASS: current period, deadline-only row, Backspace interval removal and undo')
 def daycell(n):
  return '.time-lower [data-date="'+iso(n)+'"][data-scale="Day"]'
 def link_points(selector,a,b,hold=600):
@@ -822,6 +836,7 @@ click('.gantt-trigger')
 aligned(30)
 js('document.querySelector(".tree-scroll").scrollTop=145')
 aligned(30)
+current_line()
 assert js('''const [parent,r]=[...document.querySelectorAll('.gantt-deadline')].map(e=>e.getBoundingClientRect());
 const top=document.querySelector('.gantt-track').getBoundingClientRect();
 if (Math.abs(parent.top-top.top)>1 || parent.bottom<r.bottom || Math.abs(parent.right-r.right-144)>1) return false;
@@ -831,5 +846,6 @@ return Math.abs(r.x+r.width/2-d.right)<1 && Math.abs(r.y+r.height/2-b.y-b.height
 for size in (360,600,820,1200):
  req('/window/rect',{'width':size,'height':800})
  aligned(30)
+ current_line()
  assert js('return document.documentElement.scrollWidth<=innerWidth')
 print('PASS: deep row alignment after scrolling and resizing')

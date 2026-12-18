@@ -1,9 +1,12 @@
-import { dateFor, groupByDay, placeInQueue, queueDate, validDay, type QueueChanges, type QueueEntry, type QueueSource } from './queue';
+import { dateFor, groupByDay, localDay, placeInQueue, queueDate, validDay, type QueueChanges, type QueueEntry, type QueueSource } from './queue';
 import { updateNode, type TaskNode } from './tree';
 
 // Wall-clock coordinates, independent of UTC offset and daylight-saving changes.
 export const DAY = 96;
 export const dayTick = (date: string) => Date.parse(date) / 900000;
+export function localTick(now = new Date()) {
+  return dayTick(localDay(now)) + now.getHours() * 4 + Math.floor(now.getMinutes() / 15);
+}
 export const firstTick = dayTick('0001-01-01');
 export const lastTick = dayTick('9999-12-31') + DAY;
 export function dayOf(tick: number) {
