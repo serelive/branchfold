@@ -23,6 +23,8 @@ import SettingsPanel from './SettingsPanel';
 import { GanttCurrent, GanttDeadlines, GanttHeader, GanttTrack, useTimeline } from './GanttChart';
 import { changePlan, dayOf, localTick } from './gantt';
 import GoalMap from './GoalMap';
+import Matrix from './Matrix';
+import { classify } from './matrixTasks';
 import { browserExport, exportNodes, previewRestore, readBackupFile } from './backup';
 import type { Graph } from './goals';
 import TimeQueue, { useQueue, queueTarget, type QueueView } from './TimeQueue';
@@ -184,8 +186,10 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
   const [localForest, setForest] = useState(initial.nodes);
   const kind = panel ?? 'schedule';
   const [revision, refreshQueue] = useState(0);
-  const [goalsOpen, setGoalsOpen] = useState(false);
-  const queue = useQueue(!!view || !!panel || goalsOpen || gantt, localForest, space?.index, revision, kind);
+  const [page, setPage] = useState<'goals' | 'matrix'>();
+  const goalsOpen = page === 'goals';
+  const matrixOpen = page === 'matrix';
+  const queue = useQueue(!!view || !!panel || !!page || gantt, localForest, space?.index, revision, kind);
   const combined = useMemo(() => view ? workspaceView(queue.sources, view) : null, [view, queue.sources]);
   const forest = combined?.forest ?? localForest;
   const taskId = (row: string) => combined ? combined.taskId(row) : row;
@@ -270,7 +274,7 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
   const deadlineAboveScope = scopePath.slice(0, -1).reduce<string | undefined>(
     (earliest, node) => earliestDeadline(earliest, dateFor(node, 'deadlines')), undefined);
   const shown = scope ? [scope] : displayForest;
-  const timeline = useTimeline(now, gantt && !goalsOpen && !!shown.length);
+  const timeline = useTimeline(now, gantt && !page && !!shown.length);
   const selectedPath = new Set(selectedId ? nodePath(shown, selectedId).map(node => node.id) : []);
   const visible = visibleNodes(shown, collapsed);
   const dragged = draggedId ? findNode(forest, taskId(draggedId)) : undefined;
@@ -416,7 +420,7 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
   }
   function applyWorkspaceChanges(changes: QueueChanges, editId: string | null = null) {
     if (!changes.size) return false;
-    if (!view && changes.size === 1 && changes.has(queue.active)) {
+    if (!view && !(matrixOpen && space) && changes.size === 1 && changes.has(queue.active)) {
       return changeLocal(changes.get(queue.active)!);
     } else if (space) {
       try {
@@ -426,7 +430,7 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
         setPendingCut(null); setTransfer(null); setNotice(''); editGroup.current = editId;
         refreshQueue(n => n + 1);
       } catch {
-        setTransfer({ error: view ? 'Workspace changes could not be saved. Export your tasks before reloading.' :
+        setTransfer({ error: view || matrixOpen ? 'Workspace changes could not be saved. Export your tasks before reloading.' :
           kind === 'deadlines' ? 'Deadline change failed. Check workspace storage and reload before retrying.' : 'Queue change failed. Check workspace storage and reload before retrying.' });
         return false;
       }
@@ -662,7 +666,7 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
   }
   // Firefox can dispatch clipboard events on the body or the last selection container.
   useEffect(() => {
-    if (goalsOpen || fullPage) return;
+    if (page || fullPage) return;
     const copy = (event: ClipboardEvent) => clipboard(event, 'copy');
     const cut = (event: ClipboardEvent) => clipboard(event, 'cut');
     const paste = (event: ClipboardEvent) => clipboard(event, 'paste');
@@ -741,6 +745,9 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
     }
     if (pendingCut && event.key === 'Escape' && !composing.current) { event.preventDefault(); setPendingCut(null); setNotice('Cut cancelled.'); return; }
     if (initial.error || composing.current || event.nativeEvent.isComposing || event.keyCode === 229) return;
+    if (matrixOpen && event.key === 'Escape') {
+      event.preventDefault(); closePage(); return;
+    }
     if (fullPage && event.key === 'Escape') {
       event.preventDefault(); setFullPage(false); return;
     }
@@ -761,7 +768,7 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
       }
     }
     if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'z') {
-      if ((inEditor(target) || target.closest('.time-queue button, .gantt-lane')) && !annotation) {
+      if ((inEditor(target) || target.closest('.time-queue button, .gantt-lane') || (matrixOpen && !target.matches('input'))) && !annotation) {
         event.preventDefault(); restore(event.shiftKey ? 'redo' : 'undo');
       }
       return; // Text controls retain native undo.
@@ -1053,17 +1060,18 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
     ? t('Move {count} selected tasks to {name}', { count: selectedIds.size, name: dropName })
     : t('Move to {name}', { name: dropName });
   function closePage() {
-    setGoalsOpen(false); setFullPage(false);
+    setPage(undefined); setFullPage(false);
     setFocusRequest({ id: selectedId ?? '', edit: false });
   }
-  function openGoals() {
-    setGoalsOpen(true); setAnnotation(null); setEditingId(null);
+  function openPage(next: 'goals' | 'matrix') {
+    if (next === 'matrix') { setTransfer(null); setPendingCut(null); }
+    setPage(next); setAnnotation(null); setEditingId(null);
   }
   function revealFromPage(id: string, workspace?: string) {
-    setGoalsOpen(false); revealTask(id, workspace);
+    setPage(undefined); revealTask(id, workspace);
   }
-  const showTree = !goalsOpen && !fullPage;
-  return <main className={`outline-editor${goalsOpen ? ' with-map' : gantt ? ' with-gantt' : fullPage ? ' queue-page' : panel ? ' with-queue' : ''}`} onKeyDown={keyboard}>
+  const showTree = !page && !fullPage;
+  return <main className={`outline-editor${goalsOpen ? ' with-map' : matrixOpen ? ' with-matrix' : gantt ? ' with-gantt' : fullPage ? ' queue-page' : panel ? ' with-queue' : ''}`} onKeyDown={keyboard}>
     <header>
       <h1 className="brand"><EditorIcon name="branch" />{t("Branchfold")}</h1>
       {!initial.error && <div className="toolbar">
@@ -1076,10 +1084,13 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
         </button>
         </>}
         <button className="goals-trigger" aria-label={t(showTree ? 'Goals' : 'Task tree')} title={t(showTree ? 'Long-term goals' : 'Task tree')}
-          onClick={() => showTree ? openGoals() : closePage()}>
+          onClick={() => showTree ? openPage('goals') : closePage()}>
           {showTree ? <><EditorIcon name="goals" /><span>{t('Goals')}</span></> : '← ' + t('Task tree')}
         </button>
         {showTree && <>
+        <button className="matrix-trigger" aria-label={t('Matrix')} title={t('Eisenhower Matrix')} onClick={() => openPage('matrix')}>
+          <EditorIcon name="matrix" /><span>{t('Matrix')}</span>
+        </button>
         <div className="queue-switch">
           <button className="gantt-trigger" aria-label={t('Gantt')} title={t('Gantt chart')} aria-pressed={gantt} onClick={() => setGantt(!gantt)}>
             <EditorIcon name="gantt" /><span>{t('Gantt')}</span>
@@ -1177,7 +1188,7 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
         return applyWorkspaceChanges(new Map([[source, updateNode(source.forest, project.id, node => ({ ...node, title }))]]));
       }}
       onClose={closePage} onReveal={revealFromPage} /> : <>
-    {space && !fullPage && <WorkspaceSwitcher index={space.index} tabScroll={space.tabScroll} lastClick={space.lastClick}
+    {space && showTree && <WorkspaceSwitcher index={space.index} tabScroll={space.tabScroll} lastClick={space.lastClick}
       view={space.view} onView={next => { if (!initial.error && !saveError) space.switchView(next, session()); }}
       canDelete={!initial.error && !saveError} onUpdate={switchSpace} receiving={!view && !!draggedId} dropSpace={dropSpace}
       onMove={id => { if (selectedId) moveToWorkspace(selectedId, id); }}
@@ -1191,7 +1202,11 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
       </>}
       <button aria-label={t('Dismiss')} onClick={() => setTransfer(null)}>×</button>
     </div>}
-    {initial.error ? <section role="alert" className="warning"><h2>{t("Your saved tree could not be opened.")}</h2><p>{t("Editing is paused to protect existing data. Storage may be unavailable, or the saved format may be invalid. No data has been overwritten. Restore browser storage access or recover the original data before reloading.")}</p></section> : <>
+    {matrixOpen ? <>
+      {saveError && <p role="alert" className="warning">{t('Changes are only in memory: browser storage could not save them. Export JSON before leaving.')}</p>}
+      <Matrix sources={queue.sources} unavailable={queue.unavailable} onReveal={revealFromPage}
+        onPlace={(item, target) => applyWorkspaceChanges(new Map([[item.source, classify(item, target)]]))} />
+    </> : initial.error ? <section role="alert" className="warning"><h2>{t("Your saved tree could not be opened.")}</h2><p>{t("Editing is paused to protect existing data. Storage may be unavailable, or the saved format may be invalid. No data has been overwritten. Restore browser storage access or recover the original data before reloading.")}</p></section> : <>
       <div className="editor-layout">
       <section hidden={fullPage} className={`workspace ${directoryGuides ? 'directory-guides' : ''} ${leafDrawings ? 'leaf-drawings' : ''} ${ancestorTitles ? 'ancestor-titles' : ''} ${draggedId ? 'is-dragging' : ''}`} aria-label={t("Task tree")} ref={editor}>
         {importError && <p role="alert" className="warning">{t("Backup not imported:")} {t(importError)}</p>}

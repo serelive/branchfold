@@ -71,6 +71,12 @@ The VS Code [document adapter](../web/goalDocument.ts) stores definitions in a s
 
 Custom layouts add a one-based layer and zero-based row in `goalPosition` on positioned roots. The standalone comment then holds `goals`, `depth` and `home`. Opening a document resolves memberships against its current roots. Only live root links are written to Markdown. Drafts and document JSON exports carry optional `goals` and `layout` fields alongside version-1 nodes. Documents without a map keep the existing checklist format.
 
+## Eisenhower Matrix
+
+The [matrix](../web/Matrix.tsx) uses the same task sources as Queue. The [projection](../web/matrixTasks.ts) visits every unfinished node in workspace and outline order, including reopened children of finished parents. The workspace ID and task ID together identify an entry. The parent path is computed for display and search.
+
+Dropping a handle or activating a heading updates one task’s `matrix` field through the shared workspace history or document editor. Dropping on **Unsorted** clears that field. Dates and ancestor choices have no effect on classification. [Matrix tests](../tests/matrix.test.tsx) cover round trips, duplicate IDs, cancellation and stale workspace edits.
+
 ## Time queue
 
 The [queue panel](../web/TimeQueue.tsx) groups scheduled tasks under fixed, foldable dates. It shows six consecutive weeks starting at the chosen local date and includes scheduled days outside that window. The browser reads the active tree and saved workspaces. VS Code uses the current working tree. A scheduled branch can show its descendants for context. Only explicitly scheduled nodes have their own draggable entries.

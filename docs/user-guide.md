@@ -60,6 +60,21 @@ Undo and redo apply to map edits while the map is open. A missing project link c
 
 The browser saves the shared map locally. Choose **All information** with **Include goals** to back it up. In VS Code, **Save document** writes the map with the checklist. To reopen a document map, open its Markdown file through the extension. Importing a single tree copies its tasks and leaves the current map in place.
 
+## Eisenhower Matrix
+
+Open **Matrix** beside **Goals**. The browser gathers unfinished tasks from all workspaces. VS Code shows unfinished tasks in the open document. **Find tasks** searches titles, parent paths and workspace names.
+
+Drag a task’s circle from **Unsorted** into a quadrant. You can also select its circle and then choose a heading using Tab and Enter.
+
+| | Urgent | Not urgent |
+| --- | --- | --- |
+| **Important** | Do first | Schedule |
+| **Not important** | Delegate | Set aside |
+
+You decide both dimensions. A deadline flag provides context, and moving a task changes only its classification. For example, you can put a project in **Schedule** and its next step in **Do first**. Set the actual dates in Queue or Gantt.
+
+Drag a task between quadrants to reclassify it or back to **Unsorted** to clear its placement. **Undo** and **Redo** work in the matrix. Select a title to open the original task in its tree. Finished tasks leave the matrix and return to their previous quadrants if reopened. In VS Code, use **Save document** to write your choices to Markdown.
+
 ## Time queue
 
 Choose **Queue** to see days beside the task tree, or below it on narrow screens. The browser combines all workspaces and labels each entry with its source. VS Code shows the current document. Use **Today**, the date picker or the week arrows to find a day.

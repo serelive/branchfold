@@ -1016,3 +1016,44 @@ assert stored()[0]['children'][0]['done']
 button('Switch to Research')
 assert len(stored())==1 and js('return document.querySelectorAll(".node[aria-label=Draft]").length')==1
 print('PASS: computed views, fixed roots, cross-workspace moves, undo and nested deadline rows')
+
+# Matrix placements are manual, independent of the task's dates and tree position.
+js('localStorage.clear()')
+req('/window/rect', {'width':1260, 'height':850})
+load([task('Research proposal',plan('Draft abstract',-1,0),task('Review budget')),
+      task('Workshop',task('Book a room')),dict(task('Finished'),done=True)])
+js('localStorage.setItem("branchfold.workspaces.v1",JSON.stringify({active:"main",spaces:[{id:"main",name:"Research"},{id:"other",name:"Home"}]}))')
+js('localStorage.setItem("branchfold.tree.v1:other",JSON.stringify({version:1,nodes:[arguments[0]]}))',
+   dict(task('Workshop'),title='Buy groceries'))
+req('/refresh',{})
+wait('document.querySelector(".matrix-trigger")')
+click('.matrix-trigger')
+assert js('return document.querySelectorAll("[data-quadrant=unsorted] li").length')==6
+def classify_task(title, group):
+ drag_queue('[aria-label="Classify '+title+'"]','[data-quadrant="'+group+'"]')
+ assert js('return document.querySelector(arguments[0]).closest("[data-quadrant]").dataset.quadrant',
+           '[aria-label="Classify '+title+'"]')==group
+draft='Research / Research proposal / Draft abstract'
+classify_task(draft,'schedule')
+assert stored()[0]['children'][0]['metadata']['deadlineDate']==iso(-1)
+classify_task(draft,'do')
+button('Undo')
+assert stored()[0]['children'][0]['metadata']['matrix']=='schedule'
+button('Redo')
+classify_task('Research / Workshop','schedule')
+classify_task('Home / Buy groceries','aside')
+classify_task('Research / Workshop / Book a room','delegate')
+(ARTIFACTS/'matrix.png').write_bytes(base64.b64decode(req('/screenshot')))
+classify_task(draft,'unsorted')
+assert 'matrix' not in stored()[0]['children'][0]['metadata']
+req('/refresh',{})
+wait('document.querySelector(".matrix-trigger")')
+click('.matrix-trigger')
+assert js('return document.querySelector("[data-quadrant=aside] .matrix-link").textContent.includes("Buy groceries")')
+req('/window/rect',{'width':360,'height':800})
+assert js('return document.documentElement.scrollWidth<=innerWidth')
+click('[aria-label="Classify Home / Buy groceries"]')
+click('[data-quadrant=do] h3 button')
+click('[data-quadrant=do] .matrix-link')
+wait('document.querySelector(".node.active[aria-label=\'Buy groceries\']")')
+print('PASS: shared Matrix drag, reclassification, undo, clearing, reload, narrow layout and reveal')

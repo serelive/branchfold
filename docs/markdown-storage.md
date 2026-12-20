@@ -38,6 +38,7 @@ An ordinary task needs only `- [ ] Title` or `- [x] Title`. Branchfold writes tw
 | Field | Meaning |
 | --- | --- |
 | `tool` or `tools` | One label as a string or several as an array of strings. Use one form per task. |
+| `matrix` | Manual Eisenhower quadrant for this task. Values are `do`, `schedule`, `delegate` or `aside`. Unsorted tasks omit the field. Completion preserves the choice. |
 | `queueTag` | A label shown in the queue on this task and its descendants. Only the task that defines it stores the label. |
 | `queueDate` | Local calendar date in `YYYY-MM-DD` form. Each dated task has its own queue entry. |
 | `queueTime` | Optional local start time on `queueDate`, in 24-hour `HH:mm` form. |

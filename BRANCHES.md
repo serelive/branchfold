@@ -1,6 +1,6 @@
 # Branchfold development tree
 
-Current focus: check task moves, nested deadlines and Gantt period gestures on touch devices.
+Current focus: try the Eisenhower Matrix with a real backlog across workspaces. Check classification and navigation on touch devices.
 
 Issues and PRs hold individual discussions. This tree tracks milestones, not Git branches or automatic authorization. See [product direction](docs/product-decisions.md) and [completed branch-1 history](docs/archive/BRANCHES_b1_v3.md).
 
@@ -171,3 +171,9 @@ Issues and PRs hold individual discussions. This tree tracks milestones, not Git
   - [x] Verify 215 tests, TypeScript, both builds, Firefox drag and keyboard regressions, and VS Code integration.
   - [x] Sort deadline roots by due date and queue order. Verify direct Gantt drags and parent folding in Firefox, 217 tests, both builds and VS Code integration.
   - [x] Hide finished roots and descendants in Deadlines. Preserve completion previews, undo and keyboard moves among visible siblings. Verify 221 tests, both builds, Firefox and VS Code integration.
+
+- [x] Merge the Gantt branch into main at `3e8d80e`. Confirm GitHub CI and Pages deployment.
+- [x] b12: [Eisenhower Matrix prototype](docs/user-guide.md#eisenhower-matrix)
+  - [x] Collect unfinished tasks across workspaces or from the open document. Search by task, workspace and parent path.
+  - [x] Classify tasks manually by dragging or using the keyboard. Preserve dates, tree structure, undo and [Markdown and JSON round trips](tests/matrix.test.tsx).
+  - [x] Verify 226 tests, both builds, Firefox drag and narrow layout, and VS Code classification and undo.
