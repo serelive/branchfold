@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } 
 import { useUI } from './preferences';
 import { nameKey, type Workspaces } from './storage';
 import { quadrants } from './matrixTasks';
-import { alternateViews, quadrantView, type WorkspaceView } from './workspaceViews';
+import { alternateViews, type WorkspaceView } from './workspaceViews';
 
 type Props = {
   index: Workspaces;
@@ -23,19 +23,17 @@ export function ViewButtons({ view, onView, document = false }: {
   view: WorkspaceView | null; onView: (view: WorkspaceView) => void; document?: boolean;
 }) {
   const { t } = useUI();
-  const current = quadrantView(view) ? view : 'deadlines';
-  const next = alternateViews[(alternateViews.indexOf(current) + 1) % alternateViews.length];
-  const label = (key: typeof current) => t(key === 'deadlines' ? 'Deadlines' : quadrants[key][0]);
-  const active = view === current;
+  const current = view && view !== 'all' ? view : '';
   return <div className="space-views">
     <button data-view="all" aria-current={view === 'all' || (document && !view) || undefined}
       aria-label={t(document ? 'Document' : 'All workspace view')} onClick={() => onView('all')}>
       {t(document ? 'Document' : 'All')}
     </button>
-    <button data-view={current} aria-current={active || undefined}
-      aria-label={!document && current === 'deadlines' ? t('Deadlines workspace view') : label(current)}
-      title={active ? t('Switch to {name}', { name: label(next) }) : label(current)}
-      onClick={() => onView(active ? next : current)}>{label(current)}</button>
+    <select aria-label={t('Choose view')} value={current} data-view={current} aria-current={!!current || undefined}
+      onChange={event => onView(event.target.value as WorkspaceView)}>
+      {!current && <option hidden disabled value="">{t('Deadlines')}</option>}
+      {alternateViews.map(key => <option key={key} value={key}>{t(key === 'deadlines' ? 'Deadlines' : quadrants[key][0])}</option>)}
+    </select>
   </div>;
 }
 

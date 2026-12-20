@@ -72,7 +72,9 @@ main.with-matrix { max-width: 1620px; }
   flex: 1; text-align: left; white-space: normal; overflow-wrap: anywhere;
   padding: 6px 4px; border: none; background: transparent; font-size: 14px;
 }
-.matrix-link small { margin-left: 6px; color: var(--muted); }
+.matrix-link { min-width: 0; display: flex; flex-wrap: wrap; gap: 3px 6px; align-items: center; }
+.matrix-link .tool-badges { max-width: 100%; flex-wrap: wrap; padding: 0; }
+.matrix-link .source-workspace { padding: 0; }
 .matrix .node:hover { background: var(--selection); }
-.matrix .done .matrix-link span { color: var(--muted); text-decoration: line-through; }
+.matrix .done .matrix-link > span:first-child { color: var(--muted); text-decoration: line-through; }
 .matrix .nodes .nodes .node-control { cursor: pointer; }

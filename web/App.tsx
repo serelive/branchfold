@@ -995,28 +995,47 @@ function Editor({ document: host, space, matrixOpen, setMatrixOpen, panel, setPa
     setSelectedId(id);
     if (!selectedIds.has(id)) { setSelectedIds(new Set([id])); setSelectionAnchor(id); }
   }
+  function rowLabels(node: Forest[number], level: number, panel = false) {
+    const id = taskId(node.id);
+    const context = contexts.get(id);
+    const project = level === 1 && forest.some(root => root.id === id);
+    const marked = isMarked(node, project);
+    const ancestor = deadlineDisplay === 'hide' ? undefined : context?.ancestorDeadline;
+    const ancestorHint = ancestor && t('Earliest ancestor deadline: {day}', { day: ancestor });
+    const deadline = deadlineDisplay === 'hide' ? undefined : dateFor(node, 'deadlines');
+    const earliest = earliestDeadline(ancestor, deadline);
+    const days = earliest && deadlineDisplay === 'days' ? daysBetween(today, earliest) : undefined;
+    const ownHint = deadline && t('Due {day}', { day: deadline });
+    const deadlineHint = ownHint && ancestorHint ? ownHint + ' · ' + ancestorHint : ownHint || ancestorHint;
+    const tags = panel || view === 'deadlines' || quadrantView(view) ? context?.tags ?? [] : [queueTag(node)].filter(Boolean);
+    const priority = !panel && showPriorities && !quadrantView(view) && context?.group ? quadrants[context.group] : undefined;
+    const tools = taskTools(node);
+    const entry = combined?.entries.get(id);
+    const badges = <>
+          {level === 1 && entry?.source.name && <span className="source-workspace" title={entry.source.name}>{entry.source.name}</span>}
+          {marked && <span className="visibility-tag">{t(project ? 'Archived' : 'Hidden')}</span>}
+          {(tags.length > 0 || priority || tools.length > 0) && <span className="tool-badges">
+            {tags.map(tag => <span key={'tag:' + tag} className={`tool-badge tool-color-${toolColor(tag)}`} title={t('Queue tag') + ' · ' + tag}>#{tag}</span>)}
+            {priority && priority.slice(1).map(label => <span key={'priority:' + label} className="tool-badge priority-badge"
+              data-positive={label === 'Urgent' || label === 'Important'}>{t(label)}</span>)}
+            {tools.map(tool => <span key={'tool:' + tool} className={`tool-badge tool-color-${toolColor(tool)}`} title={tool}>{tool}</span>)}
+          </span>}
+    </>;
+    const flag = deadlineHint && <span className={`task-deadline${days !== undefined && days < 0 ? ' overdue' : ''}`} title={deadlineHint} aria-hidden="true">
+          <EditorIcon name="flag" />{days !== undefined && countdown(days)}
+        </span>;
+    return { badges, deadlineHint, flag };
+  }
   function renderNodes(nodes: Forest, level = 1) {
     const pathIndex = nodes.findIndex(node => selectedPath.has(node.id));
     return <ul className="nodes" role={level === 1 ? 'tree' : 'group'} aria-label={level === 1 ? t("Outline") : undefined} aria-multiselectable={level === 1 ? true : undefined}>
       {gantt && level === 1 && <GanttCurrent view={timeline} />}
       {nodes.map((node, index) => {
       const id = taskId(node.id);
-      const context = contexts.get(id);
-      const ancestor = deadlineDisplay === 'hide' ? undefined : context?.ancestorDeadline;
-      const ancestorHint = ancestor && t('Earliest ancestor deadline: {day}', { day: ancestor });
-      const deadline = deadlineDisplay === 'hide' ? undefined : dateFor(node, 'deadlines');
-      const earliest = earliestDeadline(ancestor, deadline);
-      const days = earliest && deadlineDisplay === 'days' ? daysBetween(today, earliest) : undefined;
-      const ownHint = deadline && t('Due {day}', { day: deadline });
-      const deadlineHint = ownHint && ancestorHint ? ownHint + ' · ' + ancestorHint : ownHint || ancestorHint;
       const label = node.title || t("untitled task");
-      const tags = view === 'deadlines' || quadrantView(view) ? context?.tags ?? [] : [queueTag(node)].filter(Boolean);
-      const priority = showPriorities && !quadrantView(view) && context?.group ? quadrants[context.group] : undefined;
-      const tools = taskTools(node);
       const entry = combined?.entries.get(id);
+      const { badges, deadlineHint, flag } = rowLabels(node, level);
       const done = preview && preview.id === id ? !preview.done : checking.has(id) || node.done;
-      const project = level === 1 && ((!view && !scope) || forest.some(root => root.id === id));
-      const marked = isMarked(node, project);
       const closed = collapsed.has(node.id);
       const dropClass = drop?.id === node.id ? `drop-${drop.position}` : '';
       const pathClass = selectedPath.has(node.id) ? `on-path ${node.id !== selectedId ? 'path-ancestor' : ''}` : '';
@@ -1057,18 +1076,9 @@ function Editor({ document: host, space, matrixOpen, setMatrixOpen, panel, setPa
               onBlur={() => { editGroup.current = null; setEditingId(current => current === node.id ? null : current); }}
               onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => { composing.current = false; }}
               onChange={event => change(updateNode(forest, id, n => ({ ...n, title: event.target.value })), node.id)} />
-            {level === 1 && entry && <span className="source-workspace" title={entry.source.name}>{entry.source.name}</span>}
-            {marked && <span className="visibility-tag">{t(project ? 'Archived' : 'Hidden')}</span>}
-            {(tags.length > 0 || priority || tools.length > 0) && <span className="tool-badges">
-              {tags.map(tag => <span key={'tag:' + tag} className={`tool-badge tool-color-${toolColor(tag)}`} title={t('Queue tag') + ' · ' + tag}>#{tag}</span>)}
-              {priority && priority.slice(1).map(label => <span key={'priority:' + label} className="tool-badge priority-badge"
-                data-positive={label === 'Urgent' || label === 'Important'}>{t(label)}</span>)}
-              {tools.map(tool => <span key={'tool:' + tool} className={`tool-badge tool-color-${toolColor(tool)}`} title={tool}>{tool}</span>)}
-            </span>}
+            {badges}
           </div>
-          {deadlineHint && <span className={`task-deadline${days !== undefined && days < 0 ? ' overdue' : ''}`} title={deadlineHint} aria-hidden="true">
-            <EditorIcon name="flag" />{days !== undefined && countdown(days)}
-          </span>}
+          {flag}
         </div>
         {gantt && <span className="gantt-junction" aria-hidden="true" />}
         {gantt && <GanttTrack node={node} axis={timeline.axis}
@@ -1328,10 +1338,11 @@ function Editor({ document: host, space, matrixOpen, setMatrixOpen, panel, setPa
           onPlace={group => { if (selectedId) place(selectedId, group); }}
           onMove={moveMatrixRoot} onReveal={revealRow}
           onToggle={row => change(toggleCompletion(forest, taskId(row)))}
-          context={row => {
-            const id = taskId(row);
+          context={(node, level) => {
+            const id = taskId(node.id);
             const info = contexts.get(id)!;
-            return { tags: info.tags, workspace: combined?.entries.get(id)?.source.name,
+            const { badges, flag } = rowLabels(node, level, true);
+            return { badges, deadline: flag,
               inherited: info.owner !== id, selected: selectedTasks.has(id) };
           }} />}
         </div>

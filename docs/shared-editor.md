@@ -73,11 +73,11 @@ Custom layouts add a one-based layer and zero-based row in `goalPosition` on pos
 
 ## Eisenhower Matrix
 
-The [Matrix panel](../web/Matrix.tsx) groups rows from the current outline before folding. It reuses source row IDs for navigation. A title click opens the ancestor path and focuses the matching tree row. Panel handles toggle completion, and only roots can start a drag. The panel follows the active view’s completion filters and shows each task once even when Deadlines repeats a dated child.
+The [Matrix panel](../web/Matrix.tsx) groups rows from the current outline before folding. It reuses source row IDs for navigation. A title click opens the ancestor path and focuses the matching tree row. Panel handles use the outline’s fold, leaf click and long-press actions. Folds stay local to the panel. Only roots can start a drag. Both trees use the same metadata display, with priority badges omitted in quadrants. The panel follows the active view’s completion filters and shows each task once even when Deadlines repeats a dated child.
 
 [Task contexts](../web/matrixTasks.ts) resolve the outermost priority, tags and earliest ancestor deadline before filtering. Changing or clearing a branch priority removes older assignments beneath it. Inherited rows cannot override that choice. Reordering roots changes their Matrix ranks independently of source order. Changes use the existing workspace or document history.
 
-[Workspace views](../web/workspaceViews.ts) project a full quadrant from all browser workspaces or the open document. The navigator cycles between Deadlines and these four editable views. The full editor protects projected roots and edits the source subtrees. [Matrix tests](../tests/matrix.test.tsx) cover navigation, reordering, inheritance, legacy data and edits in both hosts.
+[Workspace views](../web/workspaceViews.ts) project a full quadrant from all browser workspaces or the open document. The navigator groups Deadlines and these four editable views in one picker. The full editor protects projected roots and edits the source subtrees. [Matrix tests](../tests/matrix.test.tsx) cover navigation, reordering, inheritance, legacy data and edits in both hosts.
 
 ## Time queue
 

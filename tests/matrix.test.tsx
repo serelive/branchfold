@@ -70,7 +70,7 @@ it('filters with the left tree and keeps the original owner when a deadline hide
   expect(screen.queryByDisplayValue('Dinner')).toBeNull();
   await user.click(button('All workspace view'));
   expect(quadrant('Do first').getByText('Dinner')).toBeTruthy();
-  await user.click(button('Deadlines workspace view'));
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Choose view' }), 'deadlines');
   expect(screen.queryByDisplayValue('Dinner')).toBeNull();
   expect(quadrant('Delegate').getAllByRole('button', { name: /^Node control/ })).toHaveLength(1);
   expect(screen.getAllByText('#Grant')).toHaveLength(2);
@@ -89,8 +89,8 @@ it('edits the original task in an expanded quadrant and supports undo, redo and 
   await user.keyboard('{Enter}');
   expect(loadForest(localStorage)[0].children[0].metadata).toEqual({ ...fields, important: true, urgent: false });
   await user.click(button('Expand Schedule'));
-  expect(document.querySelectorAll('.space-views button')).toHaveLength(2);
-  expect(button('Schedule').getAttribute('aria-current')).toBe('true');
+  expect(document.querySelectorAll('.space-views > *')).toHaveLength(2);
+  expect(screen.getByRole('combobox', { name: 'Choose view' }).getAttribute('aria-current')).toBe('true');
   await user.click(screen.getByRole('treeitem', { name: 'Review' }));
   await user.keyboard('cDetail{Escape}');
   expect(screen.queryByText('Important')).toBeNull();
@@ -98,11 +98,9 @@ it('edits the original task in an expanded quadrant and supports undo, redo and 
   await user.click(button('Undo'));
   expect(loadForest(localStorage)[0].children[0].children[0].title).toBe('');
   await user.click(button('Redo'));
-  await user.click(button('Schedule'));
-  await user.click(button('Delegate'));
-  await user.click(button('Set aside'));
-  await user.click(button('Deadlines workspace view'));
-  await user.click(button('Do first'));
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Choose view' }), 'do');
+  expect(screen.getByDisplayValue('Dinner')).toBeTruthy();
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Choose view' }), 'deadlines');
   expect(screen.getByDisplayValue('Detail')).toBeTruthy();
   await user.click(button('Switch to Work'));
   await user.click(button('Matrix'));
@@ -147,7 +145,7 @@ it('deduplicates nested deadline appearances in the document matrix and edits th
   render(<App document={{ initialForest: saved, onChange: next => { saved = next; },
     onExport: () => {}, onSave: () => {}, status: '', toolbar: null }} />);
   await user.click(button('Matrix'));
-  await user.click(within(screen.getByRole('region', { name: 'Task tree' })).getByRole('button', { name: 'Deadlines' }));
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Choose view' }), 'deadlines');
   expect(screen.getAllByDisplayValue('Child')).toHaveLength(2);
   const item = quadrant('Do first').getByText('Child');
   await user.click(item);
@@ -195,4 +193,25 @@ it('orders only quadrant roots and retains that order when expanded', async () =
   expect(screen.getAllByRole('treeitem').map(row => row.ariaLabel)).toEqual(['Second', 'First']);
   await user.click(button('Undo'));
   expect(loadForest(localStorage)).toEqual(forest);
+});
+
+it('folds a panel branch independently and keeps tool, tag and inherited deadline badges', async () => {
+  const user = userEvent.setup();
+  const nodes = [{ ...task('Parent', { ...task('Child'), tool: 'VSCode' }),
+    metadata: { ...fields, urgent: true, important: false, queueTag: 'Lab' } }];
+  saveForest(localStorage, nodes);
+  render(<App />);
+  await user.click(button('Matrix'));
+  const panel = quadrant('Delegate');
+  const handle = panel.getByRole('button', { name: 'Node control Parent' });
+  handle.setPointerCapture = () => {};
+  await user.click(handle);
+  expect(panel.queryByText('Child')).toBeNull();
+  expect(screen.getByDisplayValue('Child')).toBeTruthy();
+  await user.click(handle);
+  expect(panel.getByText('VSCode')).toBeTruthy();
+  expect(panel.getAllByText('#Lab')).toHaveLength(2);
+  expect(panel.getByTitle(/Earliest ancestor deadline/)).toBeTruthy();
+  expect(panel.queryByText('Urgent')).toBeNull();
+  expect(loadForest(localStorage)).toEqual(nodes);
 });

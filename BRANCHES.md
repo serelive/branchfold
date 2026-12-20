@@ -1,6 +1,6 @@
 # Branchfold development tree
 
-Current focus: try the Matrix panel with a real backlog. Check root reordering and the two-button view navigator on touch devices.
+Current focus: try the Matrix panel with a real backlog. Check root reordering and the view picker on touch devices.
 
 Issues and PRs hold individual discussions. This tree tracks milestones, not Git branches or automatic authorization. See [product direction](docs/product-decisions.md) and [completed branch-1 history](docs/archive/BRANCHES_b1_v3.md).
 
@@ -183,3 +183,4 @@ Issues and PRs hold individual discussions. This tree tracks milestones, not Git
   - [x] Verify 230 tests, both builds, both Firefox suites and VS Code integration. Cover nested deadlines, duplicate workspace IDs, drag assignment and full-page editing.
   - [x] Simplify panel rows to completion, source navigation and root positioning. Keep editing in the tree and cycle the second navigator button through Deadlines and the four quadrants.
   - [x] Verify 232 tests, both builds, Firefox navigation and drag regressions, and VS Code integration.
+  - [x] Replace cycling with a direct view picker. Fold Matrix branches independently and keep tags, tools and deadline flags visible. Verify 233 tests, both builds, both Firefox suites and VS Code integration.

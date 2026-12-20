@@ -1,9 +1,9 @@
-import { useState, useRef, useEffect, type PointerEvent } from 'react';
+import { useState, useRef, useEffect, type PointerEvent, type ReactNode } from 'react';
 import { groups, quadrants, type Group, type MatrixRows } from './matrixTasks';
 import type { Forest } from './tree';
 import { useUI } from './preferences';
 import EditorIcon from './EditorIcon';
-import { TaskAnchor } from './NodeControl';
+import NodeControl from './NodeControl';
 import './matrix.css';
 
 type Props = {
@@ -13,7 +13,7 @@ type Props = {
   onMove: (row: string, group?: Group, slot?: number) => void;
   onReveal: (row: string) => void;
   onToggle: (row: string) => void;
-  context: (row: string) => { tags: readonly string[]; workspace?: string; inherited: boolean; selected: boolean };
+  context: (node: Forest[number], level: number) => { badges: ReactNode; deadline: ReactNode; inherited: boolean; selected: boolean };
   current?: Group;
   available: boolean;
   inherited: boolean;
@@ -37,6 +37,8 @@ function destination(event: PointerEvent, origin: Group): Target {
 
 export default function Matrix({ rows, onExpand, onPlace, onMove, onReveal, onToggle, context, current, available, inherited, over }: Props) {
   const { t } = useUI();
+  const [folded, setFolded] = useState(new Set<string>());
+  const [preview, setPreview] = useState<string>();
   const press = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const [drag, setDrag] = useState<Target>();
   const suppress = useRef(false);
@@ -56,11 +58,13 @@ export default function Matrix({ rows, onExpand, onPlace, onMove, onReveal, onTo
     };
   }, []);
 
-  function render(nodes: Forest, group: Group, level = 1) {
+  function render(nodes: Forest, group: Group, level = 1, checking = false) {
     return <ul className="nodes">
       {nodes.map((node, index) => {
         const { id, title, children, done } = node;
-        const info = context(id);
+        const closed = folded.has(id);
+        const displayDone = preview === id ? !done : checking || done;
+        const info = context(node, level);
         const root = level === 1;
         const slot = root && drag?.group === group ? drag.slot : undefined;
         const insertion = slot === index ? 'drop-before' : slot === nodes.length && index === slot - 1 ? 'drop-after' : '';
@@ -68,9 +72,18 @@ export default function Matrix({ rows, onExpand, onPlace, onMove, onReveal, onTo
         return <li key={id} className={'branch ' + insertion} data-matrix-root={root || undefined}>
           <span className="tree-stem" aria-hidden="true" /><span className="tree-junction" aria-hidden="true" />
           <div className="row-shell">
-            <div className={'node' + (done ? ' done' : '') + (info.selected ? ' active' : '')}
-              role="group" aria-label={name} data-children={children.length || undefined} onClick={() => onReveal(id)}>
-              <button className="drag-handle node-control" aria-pressed={done} aria-label={t('Node control {title}', { title: name })}
+            <div className={'node' + (displayDone ? ' done' : '') + (info.selected ? ' active' : '')}
+              role="group" aria-label={name} data-children={!closed && children.length || undefined}
+              onClick={event => { if (!(event.target as Element).closest('.node-control')) onReveal(id); }}>
+              <NodeControl title={name} displayDone={displayDone} expanded={!closed} hasChildren={!!children.length}
+                expansionMarker={done && !!children.length}
+                setExpanded={open => setFolded(previous => {
+                  const next = new Set(previous);
+                  if (open) next.delete(id); else next.add(id);
+                  return next;
+                })}
+                onPreview={active => setPreview(previous => active ? id : previous === id ? undefined : previous)}
+                toggleDone={() => onToggle(id)} ignoreClick={() => suppress.current}
                 onKeyDown={event => {
                   if (!root || !(event.ctrlKey || event.metaKey) || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
                   event.preventDefault();
@@ -82,9 +95,9 @@ export default function Matrix({ rows, onExpand, onPlace, onMove, onReveal, onTo
                   event.currentTarget.setPointerCapture(event.pointerId);
                   press.current = { x: event.clientX, y: event.clientY, moved: false };
                 }}
-                onPointerMove={event => {
+                onPointerMove={(event, force) => {
                   const start = press.current;
-                  if (!start || (!start.moved && Math.hypot(event.clientX - start.x, event.clientY - start.y) < 5)) return;
+                  if (!start || (!force && !start.moved && Math.hypot(event.clientX - start.x, event.clientY - start.y) < 5)) return;
                   start.moved = suppress.current = true;
                   if (!root) return;
                   const target = destination(event, group);
@@ -99,21 +112,15 @@ export default function Matrix({ rows, onExpand, onPlace, onMove, onReveal, onTo
                   }
                   cancel();
                 }}
-                onPointerCancel={cancel} onLostPointerCapture={cancel}
-                onClick={event => {
-                  event.stopPropagation();
-                  if (!event.detail || !suppress.current) onToggle(id);
-                }}>
-                <TaskAnchor expanded hasChildren={!!children.length} displayDone={done} />
-              </button>
+                onPointerCancel={cancel} onLostPointerCapture={cancel} />
               <button className="matrix-link" title={name}>
                 <span>{name}</span>
-                {root && info.workspace && <small>{info.workspace}</small>}
-                {info.tags.map(tag => <small key={tag}>#{tag}</small>)}
+                {info.badges}
               </button>
+              {info.deadline}
             </div>
           </div>
-          {!!children.length && render(children, group, level + 1)}
+          {!!children.length && !closed && render(children, group, level + 1, checking || (preview === id && !done))}
         </li>;
       })}
     </ul>;

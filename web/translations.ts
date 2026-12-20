@@ -101,7 +101,7 @@ export const chinese: Record<string, string> = {
   'Open': '打开', 'Undo move': '撤销移动', 'Dismiss': '关闭提示',
   'Could not move tasks. Check browser storage and both workspaces before retrying.': '任务移动失败。请检查浏览器存储和两个工作区后重试。',
   'Cannot reverse this move. Check for newer changes in the other workspace or a storage problem.': '无法还原本次移动。请检查另一工作区是否有新更改，或浏览器存储是否异常。',
-  'All': '全部', 'All workspace view': '全部工作区视图', 'Deadlines workspace view': '截止日期工作区视图',
+  'All': '全部', 'All workspace view': '全部工作区视图', 'Choose view': '选择视图',
   'No unfinished tasks with deadlines to show.': '暂无可显示的未完成且有截止日期的任务。',
   'Create a project in a workspace to see it here.': '在工作区中创建项目后，即可在这里查看。',
   'Workspace': '工作区', 'Workspaces': '工作区列表', 'Workspace name': '工作区名称',
