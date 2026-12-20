@@ -26,6 +26,18 @@ function setup() {
 }
 afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); });
 
+it('orders deadline roots across workspaces by date and queue rank without sorting their children', () => {
+  const early = { ...task('Early'), metadata: { deadlineDate: '2026-12-31', deadlineOrder: 2 } };
+  const later = { ...task('Later', task('Undated'), early), metadata: { deadlineDate: '2027-01-01' } };
+  const first = { ...task('First'), metadata: { deadlineDate: '2026-12-31', deadlineOrder: 1 } };
+  const sources = [{ id: 'main', forest: [later] }, { id: 'other', forest: [first] }];
+  const view = workspaceView(sources, 'deadlines');
+  const sorted = view.project(view.forest);
+  expect(sorted.map(node => node.title)).toEqual(['First', 'Early', 'Later']);
+  expect(sorted[2].children.map(node => node.title)).toEqual(['Undated', 'Early']);
+  expect(view.forest).toEqual([later, first]);
+});
+
 it('projects roots in workspace order and saves edits against the correct copy of an imported ID', async () => {
   const user = setup();
   const original = { ...localStorage };

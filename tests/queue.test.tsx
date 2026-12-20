@@ -542,6 +542,23 @@ it('shows the local period start at each resolution and advances across a quarte
   }
 });
 
+it('folds the immediate parent from any nested circle and leaves other expanded days open', () => {
+  saveForest(localStorage, [task('Plan')]);
+  render(<App />);
+  fireEvent.click(button('Gantt'));
+  fireEvent.change(button('Jump to date'), { target: { value: day } });
+  const periods = (date: string, scale: string) =>
+    document.querySelectorAll<HTMLElement>(`.time-lower [data-date="${date}"][data-scale="${scale}"]`);
+  fireEvent.click(periods(day, 'Day')[0]);
+  fireEvent.click(periods(tomorrow, 'Day')[0]);
+  fireEvent.click(periods(day, 'Hour')[9]);
+  fireEvent.click(periods(day, 'Quarter hour')[3].querySelector('.task-anchor')!, { detail: 1 });
+  expect(periods(day, 'Hour')).toHaveLength(24);
+  fireEvent.click(periods(day, 'Hour')[17].querySelector('.task-anchor')!, { detail: 1 });
+  expect(periods(day, 'Day')).toHaveLength(1);
+  expect(periods(tomorrow, 'Hour')).toHaveLength(24);
+});
+
 it('clears both interval endpoints together and keeps the deadline, task and descendants', () => {
   const kept = { deadlineDate: tomorrow, deadlineOrder: 3, queueTag: 'Work', note: 'keep' };
   const item = { ...task('Paper', [task('Revise')]), metadata: { ...kept,

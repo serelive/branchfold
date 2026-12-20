@@ -788,14 +788,24 @@ assert stored()==saved_plan
 print('PASS: current period, deadline-only row, Backspace interval removal and undo')
 def daycell(n):
  return '.time-lower [data-date="'+iso(n)+'"][data-scale="Day"]'
-def link_points(selector,a,b,hold=600):
+def link_points(selector,a,b,cancel=False):
  def point(index):
   return js("""const i=document.querySelector(arguments[1]).dataset.period;
   return document.querySelector(arguments[0]+' [data-point="'+i+'"]')""",selector,daycell(index) if isinstance(index,int) else index)
  pointer_actions([{'type':'pointerMove','origin':point(a),'x':0,'y':0},{'type':'pointerDown','button':0},
-   {'type':'pause','duration':hold},{'type':'pointerMove','origin':point(b),'duration':150,'x':0,'y':0},{'type':'pointerUp','button':0}])
+   {'type':'pointerMove','origin':point(b),'duration':150,'x':0,'y':0}])
+ if a!=b:
+  assert js('return !!document.querySelector(".gantt-bar.drawing")')
+ if cancel: keys('\ue00c')
+ pointer_actions([{'type':'pointerUp','button':0}])
 project='[data-track="Workshop"]'
-link_points(project,1,3,0)
+link_points(project,1,1)
+assert stored()==saved_plan
+link_points(project,1,3,cancel=True)
+assert stored()==saved_plan
+link_points(project,1,3)
+assert stored()[0]['metadata']['queueDate']==iso(1) and stored()[0]['metadata']['plannedEndDate']==iso(2)
+button('Undo')
 assert stored()==saved_plan
 link_points(project,3,1)
 assert stored()[0]['metadata']=={'queueDate':iso(1),'queueOrder':first_plan()['queueOrder']+1,'plannedEndDate':iso(2)}, stored()[0]
@@ -806,7 +816,7 @@ keys(('\ue009','z'))
 assert stored()==saved_plan
 click('.time-controls input[type=checkbox]')
 assert js("""return document.querySelectorAll('[data-track="Workshop"] .gantt-descendant').length""")==1
-print('PASS: divider alignment, short drag cancellation, reverse square drawing, atomic undo and descendant intervals')
+print('PASS: direct square drags in both directions, click and Escape cancellation, atomic undo and descendant intervals')
 def wheel(selector,delta):
  return js('''const strip=document.querySelector('.time-header'), x=strip.scrollLeft;
  document.querySelector(arguments[0]).dispatchEvent(new WheelEvent('wheel',{shiftKey:true,deltaY:arguments[1],cancelable:true,bubbles:true}));
@@ -846,8 +856,12 @@ resize_bar('.gantt-grip.start',1.5)
 assert first_plan()['queueTime']=='01:30',first_plan()
 button('Undo')
 assert stored()==saved_plan
-click('.time-expanded button:last-child')
+click('.time-lower [data-scale="Quarter hour"][title*="02:30"] .task-anchor')
 wait('document.querySelectorAll("[data-scale=Hour]").length===24')
+click('.time-lower [data-scale="Hour"][title*="03:00"] .task-anchor')
+wait('!document.querySelector(".time-expanded, [data-scale=Hour]")')
+assert stored()==saved_plan
+print('PASS: clicking quarter-hour and hour circles folds the immediate parent')
 js('document.querySelector(".time-upper .today").click()')
 wait('document.querySelector(".time-controls strong").textContent==="Month / Week"')
 assert not js('return document.querySelector(".time-expanded")')
@@ -911,6 +925,9 @@ drag_queue('[aria-label="Paper"] .node-control','[data-view="all"]')
 assert stored()[0]['title']=='Paper' and js('return !!document.querySelector(".space-trigger")')
 for view in ('all','deadlines'):
  click('[data-view="'+view+'"]')
+ if view=='deadlines':
+  assert js(r'return [...document.querySelectorAll(".node[aria-level=\"1\"]")].map(n=>n.ariaLabel)')==['Shopping','Draft','Paper']
+  click('[aria-label="Paper"] .node-control')
  assert not js('return document.querySelector("[data-space-id], .add-task")')
  drag_queue('[aria-label="Paper"] .node-control','[aria-label="Shopping"]')
  assert len(stored())==1

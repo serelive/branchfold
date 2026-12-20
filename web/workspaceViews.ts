@@ -1,4 +1,4 @@
-import { dateFor, type QueueChanges, type QueueEntry, type QueueSource } from './queue';
+import { groupByDay, type QueueChanges, type QueueEntry, type QueueSource } from './queue';
 import { serializeForest, visibleNodes, type Forest, type TaskNode } from './tree';
 
 export type WorkspaceView = 'all' | 'deadlines';
@@ -37,7 +37,9 @@ export function workspaceView(sources: QueueSource[], view: WorkspaceView) {
     repeated ? JSON.stringify([JSON.parse(context)[0], id]) : id;
   function project(nodes: Forest): Forest {
     if (!repeated) return nodes;
-    return visibleNodes(nodes, new Set()).filter(node => dateFor(node, 'deadlines')).map(root => {
+    const days = groupByDay([{ forest: nodes }], 'deadlines');
+    const ordered = [...days.keys()].sort().flatMap(day => days.get(day)!);
+    return ordered.map(({ node: root }) => {
       const visit = (node: TaskNode): TaskNode => ({
         ...node, id: JSON.stringify([root.id, node.id]), children: node.children.map(visit),
       });

@@ -103,6 +103,8 @@ export function GanttHeader({ view, today }: { view: ReturnType<typeof useTimeli
   }
   function cell(p: Period, i: number, upper: boolean) {
     const text = label(p);
+    const parent = !upper && expanded.find(period => period.start <= p.start && p.start < period.end &&
+      scales[scales.indexOf(period.scale) + 1] === p.scale);
     const compact = !upper && (p.combined || p.scale === 'Week') && p.scale !== 'Hour' && p.scale !== 'Quarter hour';
     const canToggle = p.combined || (upper ? scale > 0 : p.scale !== 'Quarter hour');
     const action = p.combined ? 'Separate' : upper ? 'Coarser scale' : 'Hold to expand';
@@ -119,7 +121,10 @@ export function GanttHeader({ view, today }: { view: ReturnType<typeof useTimeli
       onPointerDown={event => {
         if (event.button !== 0 || event.isPrimary === false) return;
         skip.current = false;
-        event.currentTarget.setPointerCapture?.(event.pointerId);
+        // Keep the circle as the click target even after pointer capture.
+        const target = event.target as HTMLElement;
+        const capture = parent && target.classList.contains('task-anchor') ? target : event.currentTarget;
+        capture.setPointerCapture?.(event.pointerId);
         const timer = !upper && !p.combined && canToggle ? window.setTimeout(() => {
           skip.current = true; reset(); activate();
         }, holdDelay) : undefined;
@@ -140,8 +145,13 @@ export function GanttHeader({ view, today }: { view: ReturnType<typeof useTimeli
       }}
       onPointerCancel={reset} onLostPointerCapture={reset}
       onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); reset(); } }}
-      onClick={event => { if (!event.detail || (!skip.current && (upper || p.combined))) activate(); }}>
-      <span className={'task-anchor parent' + (canToggle && (!upper || p.combined) ? ' folded' : '')} />
+      onClick={event => {
+        if (event.detail && skip.current) return;
+        if (parent && (event.target as HTMLElement).classList.contains('task-anchor')) toggle(parent);
+        else if (!event.detail || upper || p.combined) activate();
+      }}>
+      <span className={'task-anchor parent' + (canToggle && (!upper || p.combined) ? ' folded' : '')}
+        title={parent ? t('Collapse') + ' · ' + label(parent) : undefined} />
       <span>{compact ? dayOf(p.start).slice(-2) + '–' + dayOf(p.end - 1).slice(-2) : text}</span>
     </button>;
   }
@@ -245,17 +255,13 @@ export function GanttTrack({ node, axis, today, update }: TrackProps) {
   const close = left !== undefined && right !== undefined && Math.abs(finish - begin) < 36;
   const descendants = useMemo(() => showIntervals && node.children.length ? descendantIntervals(node, axis, close) : null,
     [node, axis, showIntervals, close]);
-  const drawing = useRef<{ id: number; index: number; x: number; y: number; timer: number; ready: boolean } | null>(null);
+  const drawing = useRef<{ id: number; index: number } | null>(null);
   const [range, setRange] = useState<[number, number]>();
   function stopDrawing() {
-    clearTimeout(drawing.current?.timer);
     drawing.current = null;
     setRange(undefined);
   }
-  useEffect(() => {
-    stopDrawing();
-    return () => clearTimeout(drawing.current?.timer);
-  }, [axis]);
+  useEffect(stopDrawing, [axis]);
   function targetIndex(event: PointerEvent) {
     const rect = event.currentTarget.getBoundingClientRect();
     const track = event.currentTarget.parentElement!.getBoundingClientRect();
@@ -264,7 +270,7 @@ export function GanttTrack({ node, axis, today, update }: TrackProps) {
     if (index >= 0 && index <= axis.lower.length) return index;
   }
   const boundary = (index: number) => axis.lower[index]?.start ?? axis.end;
-  const drawHint = t('Hold and drag to another square to set an interval');
+  const drawHint = t('Drag to another square to set an interval');
   function cancel() { drag.current = null; setPreview(undefined); }
   function edit(side: Endpoint, rect: DOMRect, date: string) {
     setField({ side, x: rect.left, y: rect.bottom + 3, value: original[side] ?? { date } });
@@ -365,24 +371,18 @@ export function GanttTrack({ node, axis, today, update }: TrackProps) {
         const index = Number(point);
         event.currentTarget.focus({ preventScroll: true });
         event.currentTarget.setPointerCapture?.(event.pointerId);
-        const timer = window.setTimeout(() => {
-          if (!drawing.current) return;
-          drawing.current.ready = true;
-          setRange([index, index]);
-        }, holdDelay);
-        drawing.current = { id: event.pointerId, index, x: event.clientX, y: event.clientY, timer, ready: false };
+        drawing.current = { id: event.pointerId, index };
       }}
       onPointerMove={event => {
         const d = drawing.current;
         if (!d || d.id !== event.pointerId) return;
-        if (d.ready) setRange([d.index, targetIndex(event) ?? d.index]);
-        else if (Math.hypot(event.clientX - d.x, event.clientY - d.y) > 5) stopDrawing();
+        setRange([d.index, targetIndex(event) ?? d.index]);
       }}
       onPointerUp={event => {
         const d = drawing.current;
         if (!d || d.id !== event.pointerId) return;
         const target = targetIndex(event);
-        if (d.ready && target !== undefined && target !== d.index) {
+        if (target !== undefined && target !== d.index) {
           update(interval(boundary(d.index), boundary(target)));
         }
         stopDrawing();

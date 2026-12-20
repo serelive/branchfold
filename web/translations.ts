@@ -46,7 +46,7 @@ export const chinese: Record<string, string> = {
   'Coarser scale': '缩小时间刻度', 'Finer scale': '放大时间刻度', 'Expand': '展开', 'Collapse': '折叠', 'Separate': '拆分',
   'Previous period': '上一时段', 'Next period': '下一时段', 'Edit dates for {title}': '编辑“{title}”的日期', 'Time': '时间', 'Clear': '清除',
   'Descendant intervals': '下级任务时段', 'Hold to expand': '长按展开',
-  'Hold and drag to another square to set an interval': '长按并拖至另一个方块以设置时段',
+  'Drag to another square to set an interval': '拖至另一个方块以设置时段',
   'Start of current period': '当前时段开始', 'Interval for {title}': '“{title}”的计划时段',
   'Backspace clears the interval': '按退格键清除时段',
   'Gantt': '甘特图', 'Gantt chart': '甘特图', 'Planned work': '计划工期', 'Deadline': '截止日期',

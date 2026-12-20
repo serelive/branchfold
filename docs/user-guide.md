@@ -8,7 +8,7 @@ Each workspace has its own tasks and tool list. Each time you enter a workspace,
 
 ### Browse across workspaces
 
-Choose **All** beside the workspace tabs to see every project in workspace order. Choose **Deadlines** there to see each task with its own due date as a root, including leaves. A dated child also stays under its dated parent. You can fold each appearance independently. Editing either updates the same task. Finished-work filters still apply.
+Choose **All** beside the workspace tabs to see every project in workspace order. Choose **Deadlines** there to see each task with its own due date as a root, including leaves. The earliest deadline appears first. Tasks due on the same day follow their order in the Deadlines queue. A dated child also stays under its dated parent. You can fold each appearance independently. Editing either updates the same task. Finished-work filters still apply.
 
 Each root shows its source workspace. Rename or complete it, press **C** to add a child, or drag subtasks between roots. Moving a subtask to another workspace’s project transfers it there. **Undo** reverses both sides together.
 
@@ -100,7 +100,7 @@ Choose **Gantt** beside **Queue** to open a timeline alongside the active worksp
 
 ### Schedule a task
 
-Each square lines up with a divider in the lower header. **Hold a square until a circle appears, then drag to another square on the same row.** Drag in either direction. Releasing sets the Queue start and planned end together, replacing any previous interval. Press **Escape** to cancel or **Ctrl+Z** to undo both changes.
+Each square lines up with a divider in the lower header. **Drag from one square to another on the same row** in either direction. Releasing sets the Queue start and planned end together, replacing any previous interval. Press **Escape** to cancel or **Ctrl+Z** to undo both changes.
 
 For a single day, drag from the divider immediately before that date to the one immediately after it. For a shorter interval, expand the day and hour first.
 
@@ -123,7 +123,7 @@ If moving a task in Queue puts its start after its planned end, choose **!** on 
 
 The upper header starts with weeks and the lower header with days. Use **Shift + wheel** to scroll horizontally. Scroll over the upper header for larger jumps. Use the date field, arrows or **Today** to move to another date.
 
-- Long-press a day in the lower header to see its hours. Long-press an hour to see four quarter hours. With the keyboard, focus a period and press **Enter**. Expand several periods independently. Use **×** beside an expanded period to collapse it.
+- Long-press a day in the lower header to see its hours. Long-press an hour to see four quarter hours. With the keyboard, focus a period and press **Enter**. Expand several periods independently. Click any quarter-hour circle to fold its hour, or an hour circle to fold its day. You can also use **×** beside an expanded period.
 - Drag a period onto a neighboring period of the same scale in the same header to combine them. Click the combined period to separate them.
 - Click an upper period or **−** to change the whole timeline to months and weeks, then years and months. Use **+** to return to a finer scale. Changing the global scale clears local expansions and combinations.
 

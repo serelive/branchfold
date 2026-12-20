@@ -57,6 +57,9 @@ main.with-gantt { max-width: 1580px; }
 .period.today { background: var(--selection); color: var(--accent); }
 .period.joining { background: var(--drop); outline: 2px solid var(--blue); outline-offset: -2px; }
 .period .task-anchor, .time-expanded .task-anchor { flex: none; height: 13px; width: 13px; }
+.period .task-anchor[title] { pointer-events: auto; cursor: pointer; }
+.period .task-anchor[title]::after { content: ''; position: absolute; inset: -8px; }
+.period .task-anchor[title]:hover { box-shadow: 0 0 0 4px var(--handle-hover); }
 .period[data-combined] { box-shadow: inset 0 -2px var(--path); }
 .time-expanded { grid-column: 1 / -1; padding-block: 4px; flex-wrap: nowrap; overflow-x: auto; }
 .gantt-track { position: relative; overflow: clip; min-height: 40px; }

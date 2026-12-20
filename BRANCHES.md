@@ -155,7 +155,7 @@ Issues and PRs hold individual discussions. This tree tracks milestones, not Git
   - [x] Verify 200 tests, TypeScript, both builds, Firefox interactions and deep row alignment, and VS Code integration.
 
 - [x] Refine [Gantt time points and intervals](docs/user-guide.md#schedule-a-task)
-  - [x] Align squares and handles with period boundaries. Long-press a period to expand or a square to start drawing.
+  - [x] Align squares and handles with period boundaries. Long-press a period to expand it. Click a child circle to fold its parent and drag directly between squares to draw an interval.
   - [x] Save both endpoints in one edit and show optional descendant intervals and subtree deadline bars.
   - [x] Verify 202 tests, both builds, Firefox drawing and keyboard undo, nested deadline alignment and VS Code integration.
   - [x] Mark the current period across all rows, show only explicit endpoints and clear an interval with Backspace. Verify 204 tests, both builds, Firefox and VS Code.
@@ -165,3 +165,4 @@ Issues and PRs hold individual discussions. This tree tracks milestones, not Git
   - [x] Show dated children as roots and under their parents. Keep edits synchronized without adding metadata.
   - [x] Protect root placement and allow subtask moves across projects with shared undo. Test [matching IDs, stale edits and storage rollback](tests/workspaceViews.test.tsx).
   - [x] Verify 215 tests, TypeScript, both builds, Firefox drag and keyboard regressions, and VS Code integration.
+  - [x] Sort deadline roots by due date and queue order. Verify direct Gantt drags and parent folding in Firefox, 217 tests, both builds and VS Code integration.
