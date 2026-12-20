@@ -161,6 +161,7 @@ Issues and PRs hold individual discussions. This tree tracks milestones, not Git
   - [x] Mark the current period across all rows, show only explicit endpoints and clear an interval with Backspace. Verify 204 tests, both builds, Firefox and VS Code.
   - [x] Draw paired time markers and move a selected endpoint or whole interval by pointer or keyboard. Verify 207 tests, both builds, Firefox and VS Code.
   - [x] Fill the current-period and deadline bars while keeping their width and alignment.
+  - [x] Mirror the visible tree beside the timeline, highlight selection and distinguish root, branch and leaf intervals. Verify 217 tests, both builds, Firefox hierarchy and alignment in light and dark themes, and VS Code integration.
 - [x] Add [All and Deadlines views](docs/user-guide.md#browse-across-workspaces) across browser workspaces
   - [x] Show dated children as roots and under their parents. Keep edits synchronized without adding metadata.
   - [x] Protect root placement and allow subtask moves across projects with shared undo. Test [matching IDs, stale edits and storage rollback](tests/workspaceViews.test.tsx).

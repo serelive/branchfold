@@ -978,9 +978,10 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
       const closed = collapsed.has(node.id);
       const preview = drop?.id === node.id ? `drop-${drop.position}` : '';
       const pathClass = selectedPath.has(node.id) ? `on-path ${node.id !== selectedId ? 'path-ancestor' : ''}` : '';
-      return <li key={node.id} role="none" style={gantt ? { '--inset': `calc(${level - 1} * var(--indent))` } as CSSProperties : undefined} className={`branch ${preview} ${pathClass} ${level > 1 && index < pathIndex ? 'before-path' : ''}`}>
+      return <li key={node.id} role="none" style={gantt ? { '--level': level - 1 } as CSSProperties : undefined} className={`branch ${preview} ${pathClass} ${level > 1 && index < pathIndex ? 'before-path' : ''}`}>
         <span className="tree-stem" aria-hidden="true" />
         <span className="tree-junction" aria-hidden="true" />
+        {gantt && level > 1 && index < nodes.length - 1 && <span className="gantt-stem" aria-hidden="true" />}
         {gantt && <GanttDeadlines node={node} axis={timeline.axis} ancestors={level === 1 ? scopePath.slice(0, -1) : []} />}
         <div className="row-shell">
         <div role="treeitem" aria-label={label} aria-description={deadlineHint} aria-level={level} aria-selected={selectedIds.has(node.id)}
@@ -1025,6 +1026,7 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
             <EditorIcon name="flag" />{days !== undefined && countdown(days)}
           </span>}
         </div>
+        {gantt && <span className="gantt-junction" aria-hidden="true" />}
         {gantt && <GanttTrack node={node} axis={timeline.axis} today={today}
           update={edit => {
             const source = entry?.source ?? queue.active;
@@ -1228,7 +1230,7 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
         {!shown.length && (view || forest.length > 0) && <p className="hidden-projects">{t(view === 'deadlines' ? 'No visible tasks have a deadline.' :
           !forest.length ? 'Create a project in a workspace to see it here.' : 'All projects are hidden. Change Finished projects in Settings to show them.')}</p>}
         {shown.length > 0 && <div className="tree-scroll" ref={timeline.viewport}
-          style={gantt ? { '--tree-width': (260 + depth(shown) * 23) * 2.5 + 'px' } as CSSProperties : undefined}>
+          style={gantt ? { '--depth': depth(shown) } as CSSProperties : undefined}>
           {gantt && <GanttHeader view={timeline} today={today} />}
           {renderNodes(shown, 1, deadlineAboveScope)}
         </div>}

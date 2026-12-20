@@ -709,7 +709,9 @@ click('.gantt-trigger')
 def aligned(count):
  assert js('''const rows=[...document.querySelectorAll(".row-shell")];return rows.length===arguments[0] && rows.every(row=>{
  const a=row.querySelector(".node").getBoundingClientRect(), b=row.querySelector(".gantt-track").getBoundingClientRect();
- return Math.abs(a.y+a.height/2-b.y-b.height/2)<1 && Math.abs(b.x-document.querySelector(".time-header").getBoundingClientRect().x)<1})''', count)
+ const guide=row.querySelector(".gantt-junction").getBoundingClientRect();
+ return Math.abs(guide.right-b.left)<1 && Math.abs(guide.y+guide.height/2-b.y-b.height/2)<1 &&
+ Math.abs(a.y+a.height/2-b.y-b.height/2)<1 && Math.abs(b.x-document.querySelector(".time-header").getBoundingClientRect().x)<1})''', count)
 def current_line():
  assert js('''const line=document.querySelector('.gantt-current').getBoundingClientRect();
  const tracks=document.querySelectorAll('.gantt-track'), period=document.querySelector('.time-lower .today').getBoundingClientRect();
@@ -900,6 +902,26 @@ for size in (360,600,820,1200):
  current_line()
  assert js('return document.documentElement.scrollWidth<=innerWidth')
 print('PASS: deep row alignment after scrolling and resizing')
+
+# Branch cues belong to the visible tree, even when a parent has no dates.
+load([dict(task('Launch',dict(task('Design',plan('Sketch',3,1,2)),metadata={'queueDate':iso(0),'plannedEndDate':iso(3)}),
+                task('Publish')),metadata={'queueDate':iso(0),'plannedEndDate':iso(4)}),task('Undated')])
+click('.gantt-trigger')
+aligned(5)
+assert js('''const tracks=[...document.querySelectorAll(".gantt-track")];
+ const [root,parent,leaf]=tracks.map(row=>row.querySelector(".gantt-bar")?.offsetHeight);
+ const marks=tracks.map(row=>parseFloat(getComputedStyle(row.previousElementSibling,"::after").left));
+ return root>parent && parent>leaf && marks[0]<marks[1] && marks[1]<marks[2] && marks[3]===marks[1] && marks[4]===marks[0] &&
+ !tracks[4].querySelector(".gantt-bar,.gantt-grip")''')
+js('document.querySelector("[data-row-id=Publish]").focus()')
+assert js('''const branch=document.querySelector("[data-row-id=Design]").closest(".branch");
+ const stem=branch.querySelector(".gantt-stem"), active=document.querySelector("[data-track=Publish]");
+ return stem.offsetHeight===branch.offsetHeight && getComputedStyle(stem).color===getComputedStyle(active.previousElementSibling).color &&
+ getComputedStyle(active,"::before").backgroundColor===getComputedStyle(document.querySelector("[data-row-id=Publish]")).backgroundColor''')
+click('[data-row-id=Design] .node-control')
+aligned(4)
+assert js('return document.querySelector(".gantt-stem").offsetHeight===document.querySelector("[data-track=Design]").offsetHeight+6')
+print('PASS: Gantt hierarchy, selected path, folded branch and undated root')
 
 # A quarter hour is narrower than the two endpoint circles at day scale.
 load([dict(task('Brief'),metadata={'queueDate':iso(0),'queueTime':'09:15','plannedEndDate':iso(0),'plannedEndTime':'09:30'})])

@@ -1,6 +1,10 @@
 main.with-gantt { max-width: 1580px; }
 .with-gantt .tree-scroll {
   --timeline: 60%;
+  --step: 12px;
+  --guide-width: calc(8px + var(--depth) * var(--step));
+  /* Keep room for titles, flags and tools even in very deep outlines. */
+  --tree-width: calc((260px + var(--depth) * 23px + max(0px, var(--guide-width) - 64px)) * 2.5);
   --pan: 0px;
   --gutter: 18px;
   max-height: max(300px, 70dvh);
@@ -14,16 +18,66 @@ main.with-gantt { max-width: 1580px; }
   align-items: stretch;
 }
 .with-gantt .nodes { --indent: 23px; }
+.with-gantt .branch {
+  --inset: calc(var(--level) * var(--indent));
+  --point: calc(9px + var(--level) * var(--step));
+}
 .with-gantt .nodes .nodes { margin-left: 0; }
-.with-gantt .branch > .row-shell { container-type: normal; }
+.with-gantt .branch > .row-shell {
+  container-type: normal;
+  grid-template-columns: minmax(0, 1fr) var(--guide-width) var(--timeline);
+}
 .with-gantt .branch > .row-shell > .node { margin-left: var(--inset); container-type: inline-size; }
 .with-gantt .tree-stem, .with-gantt .tree-junction, .with-gantt .nodes .nodes::before { margin-left: var(--inset); }
 .with-gantt .nodes .nodes::before { margin-left: calc(var(--inset) + var(--indent)); }
 .with-gantt .task-label { min-width: 0; }
 .with-gantt .node { margin-right: 6px; }
 .with-gantt .branch.drop-inside > .row-shell { background: var(--drop); }
-.with-gantt .tree-scroll > .nodes { position: relative; }
+.with-gantt .tree-scroll > .nodes { position: relative; isolation: isolate; }
 .with-gantt .tree-scroll > .nodes, .with-gantt .gantt-heading { min-width: var(--tree-width); }
+
+/* The compact tree stays outside the scrolling date grid. Each sibling stem
+   spans its entire branch, including expanded descendants and drop gaps. */
+.gantt-stem, .gantt-junction { pointer-events: none; color: var(--guide); }
+.gantt-stem {
+  position: absolute;
+  left: calc(100% - var(--timeline) - var(--guide-width) + var(--point) - var(--step) - 1px);
+  top: 0; bottom: 0; width: 2px; background: currentColor;
+}
+.gantt-junction { position: relative; }
+.nodes .nodes > .branch > .row-shell > .gantt-junction::before {
+  content: ''; position: absolute; left: calc(var(--point) - var(--step) - 1px);
+  top: 0; bottom: calc(50% - 1px); width: var(--step);
+  border-left: 2px solid currentColor; border-bottom: 2px solid currentColor;
+}
+.nodes .nodes > .branch.before-path > .row-shell > .gantt-junction::before {
+  border-left-color: var(--path);
+}
+.gantt-junction::after {
+  content: ''; position: absolute; left: var(--point); top: 50%; transform: translate(-50%, -50%);
+  width: 6px; height: 6px; border-radius: 50%; background: var(--leaf);
+}
+.node[aria-expanded] + .gantt-junction::after {
+  width: 10px; height: 10px; box-sizing: border-box; background: var(--surface); border: 2px solid var(--leaf);
+}
+.node[aria-expanded=false] + .gantt-junction::after { border-width: 3px; }
+.node[aria-expanded=true] + .gantt-junction {
+  background: linear-gradient(currentColor, currentColor) calc(var(--point) - 1px) 100% / 2px 50% no-repeat;
+}
+.branch.before-path > .gantt-stem, .branch.on-path > .row-shell > .gantt-junction { color: var(--path); }
+.branch.on-path > .row-shell > .gantt-junction::after { border-color: var(--path); }
+.branch.on-path > .row-shell > .node:not([aria-expanded]) + .gantt-junction::after { background: var(--path); }
+
+/* Paint bands behind the date markers, leaving interval controls on top. */
+.gantt-track::before { content: ''; position: absolute; inset: 0; z-index: -2; pointer-events: none; }
+.node[aria-expanded] ~ .gantt-track::before { background: color-mix(in srgb, var(--guide) 15%, transparent); }
+.node[aria-level="1"] ~ .gantt-track::before { background: color-mix(in srgb, var(--guide) 27%, transparent); }
+.node.active ~ .gantt-track::before {
+  background: var(--selection); box-shadow: inset var(--selection-width) 0 var(--path);
+}
+.node[aria-expanded] ~ .gantt-track .gantt-bar { height: 5px; }
+.node[aria-level="1"] ~ .gantt-track .gantt-bar { height: 7px; }
+
 .gantt-heading {
   position: sticky;
   top: -2px;
@@ -68,7 +122,7 @@ main.with-gantt { max-width: 1580px; }
 .gantt-dot { width: 26px; height: 26px; display: grid; place-items: center; touch-action: none; cursor: crosshair; user-select: none; }
 .gantt-dot::before { content: ''; width: 5px; height: 5px; background: var(--leaf); }
 .gantt-dot:hover::before { background: var(--path); box-shadow: 0 0 0 4px var(--handle-hover); }
-.gantt-deadlines { position: absolute; inset: 0 0 6px auto; width: var(--timeline); overflow: clip; pointer-events: none; }
+.gantt-deadlines { position: absolute; z-index: -1; inset: 0 0 6px auto; width: var(--timeline); overflow: clip; pointer-events: none; }
 .gantt-current, .gantt-deadline { position: absolute; height: 100%; width: 6px; background: var(--flag); transform: translateX(calc(var(--pan) + var(--gutter) - 50%)); }
 .gantt-current { background: var(--path); }
 .gantt-deadline.late::before { content: ''; position: absolute; top: 0; left: -1px; width: 8px; height: 4px; background: var(--danger); }

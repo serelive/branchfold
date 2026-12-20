@@ -98,6 +98,8 @@ Moving a task updates its inherited tags automatically. Removing a date keeps th
 
 Choose **Gantt** beside **Queue** to open a timeline alongside the active workspace or VS Code document. Every visible task has a row, including tasks without dates. Fold, focus, move or edit tasks in the outline as usual. Choose **Gantt** again to return to the ordinary tree.
 
+Follow the small tree beside the timeline to trace a task back to its project. Selecting an outline row highlights its path and the matching timeline row. Shaded rows mark roots and parent tasks. Roots have the thickest interval bars, branches use a medium weight and leaves use the thinnest bars. A shaded row can still be unscheduled.
+
 ### Schedule a task
 
 Each square lines up with a divider in the lower header. **Drag from one square to another on the same row** in either direction. Releasing sets the Queue start and planned end together, replacing any previous interval. Press **Escape** to cancel or **Ctrl+Z** to undo both changes.

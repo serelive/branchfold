@@ -98,6 +98,8 @@ The queue reflects edits, completion, moves and deletion from the source tree. A
 
 The [outline](../web/App.tsx) renders a [timeline track](../web/GanttChart.tsx) inside each visible task row. Both sides share row height, vertical scrolling, order and visibility. Horizontal scrolling in the time header shifts all tracks together.
 
+A compact guide beside the tracks follows the visible tree’s levels and selected path. Each stem spans its sibling’s entire subtree. The guide uses a shared width based on visible depth so all tracks retain the same time origin. Row shading sits behind the date markers, and interval thickness reflects the row’s role in the current view. These cues use existing outline state and leave the schedule unchanged.
+
 The [time axis](../web/timeline.ts) builds two header levels from the current date window, global scale, expanded periods and combined ranges. Each lower segment has a fixed display width. Marker placement and drag conversion use the same segment boundaries. A local calendar day contains 96 quarter-hour slots, including on daylight-saving transitions. View changes leave the task history untouched.
 
 Each divider represents one time point shared by neighboring periods. A date-only start uses the opening boundary. An inclusive end or deadline uses the closing boundary. Explicit times retain their position within a compressed period. Holding a lower-header period for 450 ms expands it. Dragging before the hold completes still combines adjacent periods. Clicking a child circle folds its immediate parent and leaves other branches of the time axis open.
