@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from '../web/App';
-import { classify, matrixEntries } from '../web/matrixTasks';
+import { classify, taskContexts, matrixRows } from '../web/matrixTasks';
 import { exportMarkdown, importMarkdown, treeSignature } from '../web/markdown';
 import { loadForest, saveForest, WORKSPACES_KEY } from '../web/storage';
 import { parseForest, serializeForest, toggleCompletion, type TaskNode } from '../web/tree';
@@ -14,70 +14,141 @@ const fields = { deadlineDate: '2026-01-01', queueDate: '2025-12-31', note: 'Kee
 
 afterEach(() => { cleanup(); localStorage.clear(); });
 
-it('classifies one task independently of its dates and children and round-trips both formats', () => {
+it('writes two flags on the owner, inherits on new tasks and round-trips even false/false', () => {
   const root = { ...task('Draft', task('Read')), tool: 'VSCode', metadata: fields };
-  const forest = [root];
-  const [entry] = matrixEntries([{ forest }]);
-  expect(entry.group).toBe('unsorted');
-  const placed = classify(entry, 'aside');
-  expect(placed).toEqual([{ ...root, metadata: { ...fields, matrix: 'aside' } }]);
+  const placed = classify([root], 'Draft', 'aside');
+  expect(placed).toEqual([{ ...root, metadata: { ...fields, urgent: false, important: false } }]);
   const md = exportMarkdown(placed);
   expect(md.match(/<!--branchfold:/g)).toHaveLength(1);
   for (const restored of [parseForest(serializeForest(placed)), importMarkdown(md)]) {
-    const entries = matrixEntries([{ forest: restored }]);
-    expect(entries.map(e => e.group)).toEqual(['aside', 'unsorted']);
-    expect(classify(entries[0], 'aside')).toBe(restored);
-    expect(treeSignature(classify(entries[0], 'unsorted'))).toBe(treeSignature(forest));
+    const owner = restored[0].id;
+    const child = restored[0].children[0].id;
+    expect(taskContexts(restored).get(child)).toMatchObject({ group: 'aside', owner });
+    expect(classify(restored, child, 'delegate')).toBe(restored);
+    expect(classify(restored, child)).toBe(restored);
+    expect(treeSignature(classify(restored, owner))).toBe(treeSignature([root]));
   }
 });
 
-it('omits completed tasks but finds independently reopened descendants and retains their choices', () => {
-  const child = { ...task('Child'), metadata: { matrix: 'do' } };
-  const finished = toggleCompletion([task('Root', child)], 'Root');
-  expect(matrixEntries([{ forest: finished }])).toEqual([]);
-  const reopened = toggleCompletion(finished, 'Child');
-  expect(matrixEntries([{ forest: reopened }])).toMatchObject([{ group: 'do', context: 'Root' }]);
+it('clears nested choices including legacy fields and completed children', () => {
+  const child = { ...task('Child'), metadata: { matrix: 'do', ...fields } };
+  const original = [task('Parent', task('A'), { ...child, done: true })];
+  const before = classify(original, 'A', 'delegate');
+  const placed = classify(before, 'Parent', 'schedule');
+  expect(placed[0].children[0].metadata).toBeUndefined();
+  expect(placed[0].children[1].metadata).toEqual(fields);
+  expect(classify(placed, 'Parent')[0].metadata).toBeUndefined();
+  expect(classify(placed, 'Parent')[0].children).toEqual(placed[0].children);
+  expect(classify([{ ...original[0], metadata: { matrix: 'do' } }], 'Parent')[0].children[1].metadata).toEqual(fields);
+});
+
+it('keeps independently reopened children in their inherited quadrant', () => {
+  const finished = toggleCompletion(classify([task('Root', task('Child'))], 'Root', 'do'), 'Root');
+  const rows = (nodes: TaskNode[]) => matrixRows(nodes, id => id, 'm:', taskContexts(nodes)).do;
+  expect(rows(finished)).toEqual([]);
+  expect(rows(toggleCompletion(finished, 'Child'))).toMatchObject([{ id: 'm:Child' }]);
 });
 
 function open() {
   localStorage.setItem(WORKSPACES_KEY, JSON.stringify({ active: 'main', spaces: [
     { id: 'main', name: 'Work' }, { id: 'other', name: 'Home' },
   ] }));
-  saveForest(localStorage, [task('Project', task('Review'))]);
-  saveForest(localStorage, [task('Review')], 'other');
+  saveForest(localStorage, [{ ...task('Project', { ...task('Review'), metadata: fields }), metadata: { queueTag: 'Grant' } }]);
+  saveForest(localStorage, [{ ...task('Review'), title: 'Dinner', metadata: { matrix: 'do' } }], 'other');
   render(<App />);
   return userEvent.setup();
 }
 
-it('uses workspace identity for equal IDs, supports keyboard assignment, search and undo', async () => {
+const quadrant = (name: string) => within(screen.getByRole('region', { name }));
+
+it('filters with the left tree and keeps the original owner when a deadline hides it', async () => {
   const user = open();
   await user.click(button('Matrix'));
-  await user.type(screen.getByRole('searchbox'), 'home');
-  expect(screen.queryByText('Work / Project')).toBeNull();
-  button('Classify Home / Review').focus();
-  await user.keyboard('{Enter}');
-  button(/^Delegate/).focus();
-  await user.keyboard('{Enter}');
-  expect(loadForest(localStorage, 'other')[0].metadata).toEqual({ matrix: 'delegate' });
-  expect(loadForest(localStorage)[0].children[0]).toEqual(task('Review'));
-  await user.click(button('Undo'));
-  expect(loadForest(localStorage, 'other')).toEqual([task('Review')]);
-  await user.click(button('Redo'));
-  expect(loadForest(localStorage, 'other')[0].metadata).toEqual({ matrix: 'delegate' });
-  await user.click(button('Show Home / Review in task tree'));
-  expect(screen.getByRole('treeitem', { name: 'Review' }).getAttribute('aria-selected')).toBe('true');
+  await user.click(screen.getByRole('treeitem', { name: 'Project' }));
+  await user.click(button(/^Delegate/));
+  expect(quadrant('Delegate').getAllByRole('treeitem')).toHaveLength(2);
+  expect(screen.queryByDisplayValue('Dinner')).toBeNull();
+  await user.click(button('All workspace view'));
+  expect(quadrant('Do first').getByDisplayValue('Dinner')).toBeTruthy();
+  await user.click(button('Deadlines workspace view'));
+  expect(screen.queryByDisplayValue('Dinner')).toBeNull();
+  expect(quadrant('Delegate').getAllByRole('treeitem')).toHaveLength(1);
+  expect(screen.getAllByText('#Grant')).toHaveLength(2);
+  await user.click(quadrant('Delegate').getByRole('treeitem'));
+  expect(button(/^Do first/).hasAttribute('disabled')).toBe(true);
+  expect(button('Clear priority').hasAttribute('disabled')).toBe(true);
+  expect(loadForest(localStorage, 'other')[0].metadata).toEqual({ matrix: 'do' });
+  await user.click(button('Matrix'));
+  expect(screen.getAllByText('#Grant')).toHaveLength(1);
 });
 
-it('cancels selection and refuses stale assignments in the active workspace', async () => {
+it('edits the original task in an expanded quadrant and supports undo, redo and optional labels', async () => {
   const user = open();
   await user.click(button('Matrix'));
-  button('Classify Work / Project').setPointerCapture = () => {};
-  await user.click(button('Classify Work / Project'));
-  await user.keyboard('{Escape}');
-  expect(button('Classify Work / Project').getAttribute('aria-pressed')).toBe('false');
-  await user.click(button('Classify Work / Project'));
+  button(/^Schedule/).focus();
+  await user.keyboard('{Enter}');
+  expect(loadForest(localStorage)[0].children[0].metadata).toEqual({ ...fields, important: true, urgent: false });
+  await user.click(button('Expand Schedule'));
+  await user.keyboard('cDetail{Escape}');
+  expect(screen.getAllByText('Important')).toHaveLength(2);
+  expect(loadForest(localStorage)[0].children[0].children[0].title).toBe('Detail');
+  await user.click(button('Undo'));
+  expect(loadForest(localStorage)[0].children[0].children[0].title).toBe('');
+  await user.click(button('Redo'));
+  await user.click(button('Show four quadrants'));
+  expect(screen.getAllByDisplayValue('Detail')).toHaveLength(2);
+  await user.click(button('Settings'));
+  await user.click(button('Priority labels'));
+  await user.click(button('Close settings'));
+  expect(screen.queryByText('Important')).toBeNull();
+  await user.click(quadrant('Schedule').getByRole('treeitem', { name: 'Review' }));
+  await user.click(button('Clear priority'));
+  expect(loadForest(localStorage)[0].children[0].metadata).toEqual(fields);
+});
+
+it('refuses stale assignments in the active workspace', async () => {
+  const user = open();
+  await user.click(button('Matrix'));
   saveForest(localStorage, [task('Newer')]);
   await user.click(button(/^Do first/));
   expect(screen.getByRole('alert').textContent).toContain('could not be saved');
   expect(loadForest(localStorage)).toEqual([task('Newer')]);
+});
+
+it('edits the correct legacy entry when two workspaces share a task ID', async () => {
+  const user = open();
+  await user.click(button('Matrix'));
+  await user.click(button('All workspace view'));
+  await user.click(quadrant('Do first').getByRole('treeitem', { name: 'Dinner' }));
+  await user.keyboard('{Enter}{End} plans{Escape}');
+  expect(loadForest(localStorage, 'other')[0].title).toBe('Dinner plans');
+  await user.click(button(/^Schedule/));
+  expect(loadForest(localStorage, 'other')[0].metadata).toEqual({ urgent: false, important: true });
+  expect(loadForest(localStorage)[0].children[0].metadata).toEqual(fields);
+  await user.click(button('Undo'));
+  expect(loadForest(localStorage, 'other')[0].metadata).toEqual({ matrix: 'do' });
+});
+
+it('deduplicates nested deadline appearances in the document matrix and edits the source once', async () => {
+  const user = userEvent.setup();
+  const child = { ...task('Child'), metadata: { deadlineDate: '2026-12-21' } };
+  const parent = { ...task('Parent', child), metadata: { deadlineDate: '2026-12-25' } };
+  let saved = classify([parent], 'Parent', 'do');
+  render(<App document={{ initialForest: saved, onChange: next => { saved = next; },
+    onExport: () => {}, onSave: () => {}, status: '', toolbar: null }} />);
+  await user.click(button('Matrix'));
+  await user.click(within(screen.getByRole('region', { name: 'Task tree' })).getByRole('button', { name: 'Deadlines' }));
+  expect(screen.getAllByDisplayValue('Child')).toHaveLength(3);
+  const item = quadrant('Do first').getByRole('treeitem', { name: 'Child' });
+  expect(item.getAttribute('aria-level')).toBe('2');
+  await user.click(item);
+  await user.keyboard(' ');
+  expect(screen.queryByDisplayValue('Child')).toBeNull();
+  expect(saved[0].children[0].done).toBe(true);
+  await user.click(button('Undo'));
+  expect(screen.getAllByDisplayValue('Child')).toHaveLength(3);
+  await user.click(button('Document'));
+  await user.click(button('Matrix'));
+  expect(screen.getAllByDisplayValue('Child')).toHaveLength(1);
+  expect(saved[0].children).toEqual([child]);
 });

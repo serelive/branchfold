@@ -148,16 +148,14 @@ exports.run = async function () {
             await waitFor(() => !document.querySelector('.node.done'));
           }
           document.querySelector('.matrix-trigger').click();
-          await waitFor(() => document.querySelectorAll('.matrix-card').length === 2);
-          const matrixChild = document.querySelector('.matrix-card:last-child .drag-handle');
-          if (matrixChild.getAttribute('aria-label') !== 'Classify Original / Child') throw new Error('Unexpected document task context');
-          matrixChild.click();
-          await waitFor(() => document.querySelector('[data-quadrant=do] h3 button:enabled'));
-          document.querySelector('[data-quadrant=do] h3 button').click();
-          await waitFor(() => document.querySelector('[data-quadrant=do] .matrix-link span')?.textContent === 'Child');
+          await waitFor(() => document.querySelector('.matrix-source [aria-label="Child"]'));
+          document.querySelector('.matrix-source [aria-label="Child"]').click();
+          await waitFor(() => document.querySelector('[data-quadrant=do] .matrix-place:enabled'));
+          document.querySelector('[data-quadrant=do] .matrix-place').click();
+          await waitFor(() => document.querySelector('[data-quadrant=do] [aria-label="Child"]'));
           document.querySelector('button[title="Undo"]').click();
-          await waitFor(() => document.querySelectorAll('[data-quadrant=unsorted] li').length === 2);
-          document.querySelector('[aria-label="Task tree"]').click();
+          await waitFor(() => !document.querySelector('.matrix-grid .node'));
+          document.querySelector('.matrix-trigger').click();
           await waitFor(() => document.querySelector('input.title'));
           document.querySelector('.goals-trigger').click();
           await waitFor(() => document.querySelector('.new-goal'));

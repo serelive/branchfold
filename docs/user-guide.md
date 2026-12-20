@@ -8,7 +8,7 @@ Each workspace has its own tasks and tool list. Each time you enter a workspace,
 
 ### Browse across workspaces
 
-Choose **All** beside the workspace tabs to see every project in workspace order. Choose **Deadlines** there to see unfinished tasks with their own due dates as roots, earliest first. Tasks due on the same day follow their order in the Deadlines queue. A dated child also stays under its dated parent. You can fold each appearance independently. Editing either updates the same task.
+Choose **All** beside the workspace tabs to see every project in workspace order. Choose **Deadlines** there to see unfinished tasks with their own due dates as roots, earliest first. Tasks due on the same day follow their order in the Deadlines queue. A dated child also stays under its dated parent. Each row shows its own queue tags and those inherited from ancestors, including ancestors outside the view. You can fold each appearance independently. Editing either updates the same task.
 
 Finishing a task hides every appearance in the **Deadlines** tree, even when your settings show finished work. Its deadline stays saved. Use **Undo** or reopen the task in its workspace or the Deadlines queue to bring it back.
 
@@ -62,18 +62,20 @@ The browser saves the shared map locally. Choose **All information** with **Incl
 
 ## Eisenhower Matrix
 
-Open **Matrix** beside **Goals**. The browser gathers unfinished tasks from all workspaces. VS Code shows unfinished tasks in the open document. **Find tasks** searches titles, parent paths and workspace names.
+Choose **Matrix** to open four quadrants beside the task tree. Select **All**, **Deadlines** or a named workspace on the left to filter all four quadrants. In VS Code, choose **Document** or **Deadlines** for the open file.
 
-Drag a task’s circle from **Unsorted** into a quadrant. You can also select its circle and then choose a heading using Tab and Enter.
+Drag an unfinished task’s circle into a quadrant. With the keyboard, select a row, press Tab to reach a quadrant heading and press Enter. The choice applies to the whole branch, including future children. Dates and task order stay the same.
 
 | | Urgent | Not urgent |
 | --- | --- | --- |
 | **Important** | Do first | Schedule |
 | **Not important** | Delegate | Set aside |
 
-You decide both dimensions. A deadline flag provides context, and moving a task changes only its classification. For example, you can put a project in **Schedule** and its next step in **Do first**. Set the actual dates in Queue or Gantt.
+To change a priority, drag the task that defines it to another quadrant. Drag it back to the source tree or select **Clear priority** to clear the whole branch. Assigning a parent replaces earlier choices on its descendants. Only **Undo** brings those choices back. If a dated task inherits its priority from a parent outside **Deadlines**, switch to **All** or its workspace to change that parent.
 
-Drag a task between quadrants to reclassify it or back to **Unsorted** to clear its placement. **Undo** and **Redo** work in the matrix. Select a title to open the original task in its tree. Finished tasks leave the matrix and return to their previous quadrants if reopened. In VS Code, use **Save document** to write your choices to Markdown.
+Use the expand icon in a heading to work in one quadrant. Rename tasks, fold branches, create children, reorder subtasks or mark them complete using the usual tree controls. Each edit changes the original task. As in **Deadlines**, the top rows are fixed. Finished tasks leave the quadrant and return if reopened. Use the shrink icon to return to all four quadrants.
+
+**Settings → Tree display → Priority labels** shows or hides both labels on task rows. In VS Code, use **Save document** to write the changes to Markdown.
 
 ## Time queue
 

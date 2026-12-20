@@ -1,12 +1,13 @@
 // UI strings only: task titles and imported document contents are never translated.
 export const chinese: Record<string, string> = {
-  'Matrix': '四象限', 'Eisenhower Matrix': '艾森豪威尔矩阵', 'Find tasks': '搜索任务',
-  'Unsorted': '待分类', 'Do first': '立即做', 'Schedule': '安排时间', 'Delegate': '委派', 'Set aside': '暂缓',
+  'Matrix': '四象限', 'Eisenhower Matrix': '艾森豪威尔矩阵',
+  'Do first': '立即做', 'Schedule': '安排时间', 'Delegate': '委派', 'Set aside': '暂缓',
   'Important': '重要', 'Not important': '不重要', 'Urgent': '紧急', 'Not urgent': '不紧急',
   'Drag a circle to a quadrant, or select it and choose a heading.': '拖动任务圆环到目标区域，或选中圆环后点击区域标题。',
-  'Classify {title}': '分类“{title}”', 'Choose a heading for {title}': '点击区域标题为“{title}”分类',
-  'Drop tasks here': '将任务拖到这里', 'No matches': '没有匹配的任务',
-  'All tasks sorted': '任务已全部分类', 'No unfinished tasks': '暂无未完成任务',
+  'Priority labels': '优先级标签', 'Clear priority': '清除优先级', 'Inherited from an ancestor': '继承自上级任务',
+  'Show four quadrants': '显示四个象限', 'Expand {name}': '展开“{name}”', 'Drop tasks here': '将任务拖到这里',
+  'Return to the matrix to reassign tasks.': '返回四象限可重新分配任务。', 'No tasks in this quadrant': '此象限暂无任务',
+  'Assign to {name}': '分配到“{name}”',
   'PDF scope': 'PDF 导出范围', 'Export as PDF': '导出为 PDF', 'Document': '文档', 'Project': '项目', 'Subtree': '子树',
   'Selected project': '所选任务所属项目', 'Selected subtree': '所选子树', 'Preparing PDF…': '正在生成 PDF…',
   'PDF includes folded and hidden tasks.': 'PDF 包含折叠和隐藏的任务。', 'PDF export failed. Please try again.': 'PDF 导出失败，请重试。',

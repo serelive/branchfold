@@ -1017,43 +1017,57 @@ button('Switch to Research')
 assert len(stored())==1 and js('return document.querySelectorAll(".node[aria-label=Draft]").length')==1
 print('PASS: computed views, fixed roots, cross-workspace moves, undo and nested deadline rows')
 
-# Matrix placements are manual, independent of the task's dates and tree position.
+# Matrix placements project subtrees onto the current workspace view.
 js('localStorage.clear()')
 req('/window/rect', {'width':1260, 'height':850})
-load([task('Research proposal',plan('Draft abstract',-1,0),task('Review budget')),
+load([dict(task('Research proposal',plan('Draft abstract',-1,0),task('Review budget')),metadata={'queueTag':'Grant'}),
       task('Workshop',task('Book a room')),dict(task('Finished'),done=True)])
 js('localStorage.setItem("branchfold.workspaces.v1",JSON.stringify({active:"main",spaces:[{id:"main",name:"Research"},{id:"other",name:"Home"}]}))')
 js('localStorage.setItem("branchfold.tree.v1:other",JSON.stringify({version:1,nodes:[arguments[0]]}))',
-   dict(task('Workshop'),title='Buy groceries'))
+   dict(task('Workshop'),title='Buy groceries',metadata={'matrix':'aside'}))
 req('/refresh',{})
 wait('document.querySelector(".matrix-trigger")')
 click('.matrix-trigger')
-assert js('return document.querySelectorAll("[data-quadrant=unsorted] li").length')==6
-def classify_task(title, group):
- drag_queue('[aria-label="Classify '+title+'"]','[data-quadrant="'+group+'"]')
- assert js('return document.querySelector(arguments[0]).closest("[data-quadrant]").dataset.quadrant',
-           '[aria-label="Classify '+title+'"]')==group
-draft='Research / Research proposal / Draft abstract'
-classify_task(draft,'schedule')
+def handle(pane, title):
+ return pane+' .node[aria-label="'+title+'"] .node-control'
+source='.matrix-source'
+do='[data-quadrant=do]'
+schedule='[data-quadrant=schedule]'
+def names(pane):
+ return js('return [...document.querySelectorAll(arguments[0]+" .node")].map(n=>n.ariaLabel)',pane)
+drag_queue(handle(source,'Draft abstract'),schedule)
+assert names(schedule)==['Draft abstract']
 assert stored()[0]['children'][0]['metadata']['deadlineDate']==iso(-1)
-classify_task(draft,'do')
+drag_queue(handle(schedule,'Draft abstract'),do)
+assert names(do)==['Draft abstract']
 button('Undo')
-assert stored()[0]['children'][0]['metadata']['matrix']=='schedule'
+assert names(schedule)==['Draft abstract']
 button('Redo')
-classify_task('Research / Workshop','schedule')
-classify_task('Home / Buy groceries','aside')
-classify_task('Research / Workshop / Book a room','delegate')
+drag_queue(handle(source,'Research proposal'),schedule)
+assert names(schedule)==['Research proposal','Draft abstract','Review budget'] and not names(do)
+drag_queue(handle(schedule,'Draft abstract'),do)
+assert not names(do)
+drag_queue(handle(source,'Workshop'),'[data-quadrant=delegate]')
+assert not names('[data-quadrant=aside]')
+click('[data-view=all]')
+assert names('[data-quadrant=aside]')==['Buy groceries']
 (ARTIFACTS/'matrix.png').write_bytes(base64.b64decode(req('/screenshot')))
-classify_task(draft,'unsorted')
-assert 'matrix' not in stored()[0]['children'][0]['metadata']
+button('Expand Schedule')
+assert not names(source)
+drag_queue(handle(schedule,'Review budget'),schedule+' [aria-label="Draft abstract"]',-13)
+assert names(schedule)==['Research proposal','Review budget','Draft abstract']
+button('Show four quadrants')
+click('[data-view=deadlines]')
+assert names(schedule)==['Draft abstract'] and not names('[data-quadrant=aside]')
+assert js('return document.querySelector(".matrix-source .tool-badges").textContent.includes("#Grant")')
+click('[data-tab=main]')
+drag_queue(handle(schedule,'Research proposal'),source)
+assert not names(schedule) and stored()[0]['metadata']=={'queueTag':'Grant'}
+assert 'important' not in stored()[0]['children'][1]['metadata']
 req('/refresh',{})
 wait('document.querySelector(".matrix-trigger")')
 click('.matrix-trigger')
-assert js('return document.querySelector("[data-quadrant=aside] .matrix-link").textContent.includes("Buy groceries")')
+assert names('[data-quadrant=delegate]')==['Workshop','Book a room']
 req('/window/rect',{'width':360,'height':800})
 assert js('return document.documentElement.scrollWidth<=innerWidth')
-click('[aria-label="Classify Home / Buy groceries"]')
-click('[data-quadrant=do] h3 button')
-click('[data-quadrant=do] .matrix-link')
-wait('document.querySelector(".node.active[aria-label=\'Buy groceries\']")')
-print('PASS: shared Matrix drag, reclassification, undo, clearing, reload, narrow layout and reveal')
+print('PASS: Matrix drag, inheritance, filtering, full-page editing, undo, clearing, reload and narrow layout')

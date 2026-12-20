@@ -6,7 +6,7 @@ For a portable browser backup, select **All information** and keep goals, queue 
 
 ## What travels with the file
 
-| Action | Tasks, tool labels, dates and visibility marks | Goal map |
+| Action | Tasks, tool labels, priorities, dates and visibility marks | Goal map |
 | --- | --- | --- |
 | Browser **Current workspace** export | Active tree, optional queue and deadlines | Optional ancestor goals and links within this tree |
 | Browser **All information** export | All trees and tool lists, optional queue and deadlines | Optional shared map and layout |
@@ -38,7 +38,7 @@ An ordinary task needs only `- [ ] Title` or `- [x] Title`. Branchfold writes tw
 | Field | Meaning |
 | --- | --- |
 | `tool` or `tools` | One label as a string or several as an array of strings. Use one form per task. |
-| `matrix` | Manual Eisenhower quadrant for this task. Values are `do`, `schedule`, `delegate` or `aside`. Unsorted tasks omit the field. Completion preserves the choice. |
+| `urgent`, `important` | Two booleans on the task that sets the branch priority. Both `false` means **Set aside**. Omit both for an unassigned or inheriting task. |
 | `queueTag` | A label shown in the queue on this task and its descendants. Only the task that defines it stores the label. |
 | `queueDate` | Local calendar date in `YYYY-MM-DD` form. Each dated task has its own queue entry. |
 | `queueTime` | Optional local start time on `queueDate`, in 24-hour `HH:mm` form. |
@@ -51,6 +51,8 @@ An ordinary task needs only `- [ ] Title` or `- [x] Title`. Branchfold writes tw
 | `hidden: true` | Manually hidden, completed subtask. Its descendants stay attached. |
 | `goalIds` | Array of goal IDs supported by this root project. A project can support multiple goals. |
 | `goalPosition` | Optional root card position as `[layer, row]`. Layers start at 1 and rows start at 0. |
+
+**Matrix.** For example, `<!--branchfold:{"urgent":false,"important":true}-->` puts the branch in **Schedule**. Descendants inherit the outermost assignment. Clearing it removes all classifications in that branch. Completion preserves the choice. Branchfold still reads the prototype’s `matrix` values (`do`, `schedule`, `delegate`, `aside`) and writes the two booleans when you reclassify a branch.
 
 **Queue.** Branchfold groups dated tasks at display time. Empty day headings and descendants shown for context take no extra lines in the file. A missing rank counts as zero. Ties follow workspace order, then outline order. Unscheduling clears the start date, start time and rank while keeping the tag and planned end. Checking a queued item updates its original checkbox.
 

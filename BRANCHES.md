@@ -1,6 +1,6 @@
 # Branchfold development tree
 
-Current focus: try the Eisenhower Matrix with a real backlog across workspaces. Check classification and navigation on touch devices.
+Current focus: try the Matrix panel with a real backlog. Check drag targets and full-page editing on touch devices.
 
 Issues and PRs hold individual discussions. This tree tracks milestones, not Git branches or automatic authorization. See [product direction](docs/product-decisions.md) and [completed branch-1 history](docs/archive/BRANCHES_b1_v3.md).
 
@@ -174,6 +174,10 @@ Issues and PRs hold individual discussions. This tree tracks milestones, not Git
 
 - [x] Merge the Gantt branch into main at `3e8d80e`. Confirm GitHub CI and Pages deployment.
 - [x] b12: [Eisenhower Matrix prototype](docs/user-guide.md#eisenhower-matrix)
-  - [x] Collect unfinished tasks across workspaces or from the open document. Search by task, workspace and parent path.
+  - [x] Prototype a searchable list of unfinished tasks across workspaces or from the open document.
   - [x] Classify tasks manually by dragging or using the keyboard. Preserve dates, tree structure, undo and [Markdown and JSON round trips](tests/matrix.test.tsx).
   - [x] Verify 226 tests, both builds, Firefox drag and narrow layout, and VS Code classification and undo.
+  - [x] Replace the flat list with the active outline. Filter all four editable quadrants by workspace, All or Deadlines and expand any quadrant to fill the page.
+  - [x] Store urgency and importance on the assigned branch, lock inherited priorities and clear old choices throughout the subtree. Read legacy assignments and add a label toggle.
+  - [x] Show inherited tags in the Deadlines tree, even when the ancestor is outside the view.
+  - [x] Verify 230 tests, both builds, both Firefox suites and VS Code integration. Cover nested deadlines, duplicate workspace IDs, drag assignment and full-page editing.

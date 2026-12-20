@@ -6,7 +6,7 @@ Branchfold uses the same task editor in the browser and VS Code. Markdown and ve
 
 Single-tree import copies checklist tasks, their first-paragraph labels, completion, order, and ancestry. Headings, separate notes, ordinary lists, and code examples are omitted. Inline links and formatting remain literal title text. Imports offer append or replace, preview, cancellation, and undo. Appended tasks receive fresh internal IDs. Directory guides, ancestor titles, and leaf drawings start enabled.
 
-Markdown export writes standard checklist lines with two-space nesting. Titles are escaped to preserve literal punctuation, whitespace, and Unicode. Tools, queue dates, deadlines, visibility marks and goal links share one trailing annotation. JSON backups retain the complete working tree, including tool labels. Neither format requires metadata on ordinary tasks.
+Markdown export writes standard checklist lines with two-space nesting. Titles are escaped to preserve literal punctuation, whitespace, and Unicode. Tools, priorities, queue dates, deadlines, visibility marks and goal links share one trailing annotation. JSON backups retain the complete working tree, including tool labels. Neither format requires metadata on ordinary tasks.
 
 The [backup adapter](../web/backup.ts) supports two browser scopes. Current workspace exports a single Markdown tree or version-1 JSON. It follows project links through every parent goal, keeps the resulting subgraph and converts project references to local root IDs. All information exports one version-2 backup with ordered workspaces and one shared map. Turning off the queue removes scheduled dates, planned ends, order and queue tags from the exported tasks at every depth. The independent deadline switch filters out `deadlineDate` and `deadlineOrder`. Turning off goals omits links, definitions and map positions. The same switches filter VS Code document exports independently of Save.
 
@@ -73,9 +73,11 @@ Custom layouts add a one-based layer and zero-based row in `goalPosition` on pos
 
 ## Eisenhower Matrix
 
-The [matrix](../web/Matrix.tsx) uses the same task sources as Queue. The [projection](../web/matrixTasks.ts) visits every unfinished node in workspace and outline order, including reopened children of finished parents. The workspace ID and task ID together identify an entry. The parent path is computed for display and search.
+The [Matrix panel](../web/Matrix.tsx) and the source tree share the editor, selection, drag targets and undo history. [Task contexts](../web/matrixTasks.ts) resolve the outermost classification, queue tags and earliest ancestor deadline on the source forest before filtering. This keeps inherited labels available when Deadlines promotes a child to a root.
 
-Dropping a handle or activating a heading updates one task’s `matrix` field through the shared workspace history or document editor. Dropping on **Unsorted** clears that field. Dates and ancestor choices have no effect on classification. [Matrix tests](../tests/matrix.test.tsx) cover round trips, duplicate IDs, cancellation and stale workspace edits.
+Each quadrant projects unfinished branches from the active view before folding. Repeated deadline rows appear once in a quadrant, under the highest visible unfinished ancestor in that branch. A separate row ID keeps folds local to each tree. Edits resolve to the source task and use the same workspace or document save path. Projection IDs stay in memory.
+
+Dragging within a quadrant edits the outline. Dropping into a different quadrant sets both priority fields on the selected branch and removes older assignments beneath it. An inherited row cannot change or clear its classification. Dragging the owner back to the source tree clears the entire branch in one undo step. [Matrix tests](../tests/matrix.test.tsx) exercise inheritance, legacy data, duplicate IDs, deadline filtering and edits in both hosts.
 
 ## Time queue
 
