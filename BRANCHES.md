@@ -164,6 +164,7 @@ Issues and PRs hold individual discussions. This tree tracks milestones, not Git
   - [x] Mirror the visible tree beside the timeline, highlight selection and distinguish root, branch and leaf intervals. Verify 217 tests, both builds, Firefox hierarchy and alignment in light and dark themes, and VS Code integration.
   - [x] Double-click either time header to change both scales. Long-press a lower period to expand it and click a child period to fold its parent. Verify both gestures in Firefox.
   - [x] Add Day / Hour and Hour / Quarter, color nested periods, align scale controls and move descendant previews to Settings. Track local time with a locator and mark today in both date lists. Verify 222 tests, both builds, Firefox and VS Code integration.
+  - [x] Keep both zoom buttons stationary across all five scales. Verify their positions in Firefox at three viewport widths.
 - [x] Add [All and Deadlines views](docs/user-guide.md#browse-across-workspaces) across browser workspaces
   - [x] Show dated children as roots and under their parents. Keep edits synchronized without adding metadata.
   - [x] Protect root placement and allow subtask moves across projects with shared undo. Test [matching IDs, stale edits and storage rollback](tests/workspaceViews.test.tsx).

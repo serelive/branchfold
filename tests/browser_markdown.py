@@ -733,10 +733,16 @@ js('document.querySelector(".time-header").scrollLeft=0')
 wait('document.querySelector(".time-locate.right")')
 click('.time-locate')
 wait('!document.querySelector(".time-locate")')
-for unit in ('Hour','Quarter hour'):
- button('Finer scale')
- assert js('return document.querySelector(".time-lower .today").dataset.scale')==unit
-for _ in range(2): button('Coarser scale')
+def scale_positions():
+ return js("""return [...document.querySelectorAll('.time-scale button')].map(button=>{
+ const r=button.getBoundingClientRect(); return [r.x,r.y]})""")
+positions=scale_positions()
+for action,units in [('Finer scale',('Hour','Quarter hour')), ('Coarser scale',('Hour','Day','Week','Month')),
+                     ('Finer scale',('Week','Day'))]:
+ for unit in units:
+  button(action)
+  assert js('return document.querySelector(".time-lower .today").dataset.scale')==unit
+  assert scale_positions()==positions,unit
 button('Today')
 print('PASS: aligned scale labels, locate current time in both directions and fine scales')
 assert js("""const root=getComputedStyle(document.documentElement);

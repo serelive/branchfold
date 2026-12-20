@@ -96,7 +96,7 @@ main.with-gantt { max-width: 1580px; }
 .time-controls button:hover, .time-expanded button:hover, .gantt-field button[aria-pressed=true] { background: var(--selection); }
 .time-controls strong { color: var(--accent); font-size: 13px; padding: 0 4px; }
 .time-controls .time-scale {
-  flex: none; display: grid; grid-template-columns: 24px auto; grid-template-rows: repeat(2, 36px);
+  flex: none; display: grid; grid-template-columns: 24px 64px; grid-template-rows: repeat(2, 36px);
   gap: 0 7px; padding-right: 10px; border-right: 1px solid var(--border);
 }
 .time-scale button { padding: 3px; }
