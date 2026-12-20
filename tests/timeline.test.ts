@@ -54,6 +54,17 @@ it('partitions month, year and week windows without gaps across leap days and ca
   }
 });
 
+it('partitions fine scales across midnight and locates noon halfway through a day', () => {
+  const noon = day.start + DAY / 2;
+  expect(position(axis, noon)).toBe(index + .5);
+  for (const scale of [3, 4]) {
+    const view = timeline({ ...calendar, anchor: day.start + 95, scale });
+    expect(view.lower.every(p => p.end - p.start === (scale === 3 ? 4 : 1))).toBe(true);
+    expect(view.lower.some(p => p.start === day.end)).toBe(true);
+    expect(atPosition(view, position(view, day.start + 95.5))).toBe(day.start + 95.5);
+  }
+});
+
 it('keeps local times exact on a nonuniform axis and preserves date-only semantics', () => {
   const end = { date, time: '17:45' };
   expect(tickOf({ date }, 'end')).toBe(day.end);

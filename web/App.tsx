@@ -144,7 +144,7 @@ function BrowserEditor(queue: QueueProps) {
 }
 
 function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queueView }: AppProps & QueueProps & { space?: BrowserSpace }) {
-  const { t, filters, setFilter, deadlineDisplay, setDeadlineDisplay } = useUI();
+  const { t, filters, setFilter, deadlineDisplay, setDeadlineDisplay, showIntervals, setShowIntervals } = useUI();
   const [now, setNow] = useState(() => localTick());
   const today = dayOf(now);
   useEffect(() => {
@@ -1030,7 +1030,7 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
           </span>}
         </div>
         {gantt && <span className="gantt-junction" aria-hidden="true" />}
-        {gantt && <GanttTrack node={node} axis={timeline.axis} today={today}
+        {gantt && <GanttTrack node={node} axis={timeline.axis}
           update={edit => {
             const source = entry?.source ?? queue.active;
             const original = entry?.node ?? findNode(source.forest, id);
@@ -1100,6 +1100,7 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
             <button aria-pressed={uncheckedBars} onClick={() => setUncheckedBars(current => !current)}>{t("Unchecked branch bars")}</button>
             <button aria-pressed={expandedBars} onClick={() => setExpandedBars(current => !current)}>{t("Expanded branch bars")}</button>
             <button aria-pressed={leafDrawings} onClick={() => setLeafDrawings(current => !current)}>{t("Leaf drawings")}</button>
+            <button aria-pressed={showIntervals} onClick={() => setShowIntervals(!showIntervals)}>{t('Descendant intervals')}</button>
             <label className="deadline-setting">{t('Deadline flags')}
               <select value={deadlineDisplay} onChange={event => setDeadlineDisplay(event.target.value as DeadlineDisplay)}>
                 <option value="hide">{t('Hide')}</option>
@@ -1234,7 +1235,7 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
           !forest.length ? 'Create a project in a workspace to see it here.' : 'All projects are hidden. Change Finished projects in Settings to show them.')}</p>}
         {shown.length > 0 && <div className="tree-scroll" ref={timeline.viewport}
           style={gantt ? { '--depth': depth(shown) } as CSSProperties : undefined}>
-          {gantt && <GanttHeader view={timeline} today={today} />}
+          {gantt && <GanttHeader view={timeline} />}
           {renderNodes(shown, 1, deadlineAboveScope)}
         </div>}
         {(!view || scope) && <div className={forest.length ? 'add-task' : 'empty'}>

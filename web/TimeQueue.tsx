@@ -222,6 +222,7 @@ export default function TimeQueue({ fullPage, onResize, today, kind, sources, dr
         return <section className={`queue-day${drop?.day === day ? ' queue-target' : ''}${marked ? ' due-day' : ''}`} key={day} data-queue-day={day}>
           {(gap || (i > 0 && day.slice(0, 4) !== ordered[i - 1].slice(0, 4))) &&
             <div className="queue-year">{gap && '··· '}{day.slice(0, 4)}</div>}
+          {day === today && <div className="queue-today-line" aria-hidden="true" />}
           <div className="queue-date">
             <button className="queue-date-toggle" disabled={!count} aria-expanded={count ? !folded : undefined}
               onClick={() => onToggleDay(day)}>

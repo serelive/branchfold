@@ -68,6 +68,8 @@ main.with-queue { max-width: 1370px; }
 .queue-days { position: relative; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; border-top: 1px solid var(--border); }
 .queue-day { padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--border); }
 .queue-target { background: var(--selection); box-shadow: inset 3px 0 var(--path); }
+.queue-today-line { height: 6px; margin: -10px -12px 6px -16px; background: var(--path); }
+.queue-year + .queue-today-line { margin-top: 0; }
 .queue-date { display: flex; align-items: center; gap: 8px; }
 .queue-date time { font-size: 13px; font-weight: 600; }
 .queue-date time[aria-current] { color: var(--accent); }

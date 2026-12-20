@@ -64,7 +64,7 @@ The browser saves the shared map locally. Choose **All information** with **Incl
 
 Choose **Queue** to see days beside the task tree, or below it on narrow screens. The browser combines all workspaces and labels each entry with its source. VS Code shows the current document. Use **Today**, the date picker or the week arrows to find a day.
 
-Use the expand icon in **Queue** or **Deadlines** to give the list the whole page. You can still drag entries between dates and mark tasks complete. Choose a title to reveal the task in the tree, or press Esc or use the shrink icon to return to the sidebar.
+A green line marks the top of today’s section in both date lists. Use the expand icon in **Queue** or **Deadlines** to give the list the whole page. You can still drag entries between dates and mark tasks complete. Choose a title to reveal the task in the tree, or press Esc or use the shrink icon to return to the sidebar.
 
 - **Schedule** a task or branch by dragging its handle onto a date. The **+** beside a date adds the current selection. A task has one scheduled day. Its descendants keep their own dates.
 - **Reorder** by dragging a queue handle to the blue line between entries. Drop on another date to move the entry to the end of that day, or between its tasks to choose a position. With a queue handle focused, Ctrl/Cmd+↑ or ↓ moves the entry within its day.
@@ -108,27 +108,27 @@ Each square lines up with a divider in the lower header. **Drag from one square 
 
 For a single day, drag from the divider immediately before that date to the one immediately after it. For a shorter interval, expand the day and hour first.
 
-To enter dates directly, hover over a timeline row and choose **+** or **…**. Choose **Start** or **End**, enter a date and optionally a local time in 15-minute steps, then **Save**. Repeat for the other endpoint. Leave the time blank for a whole-day boundary.
+Once a task has a start or end, hover over its row and choose **…** to edit dates directly. Choose **Start** or **End**, enter a date and optionally a local time in 15-minute steps, then **Save**. Repeat for the other endpoint. Leave the time blank for a whole-day boundary.
 
 - Click a circle to select one endpoint. Drag the left circle to change the Queue start or the right circle to change the planned end.
 - Click the green line to select the whole interval. Drag it from anywhere along the line to move both endpoints together. The duration and deadline stay fixed.
 - Press **←** or **→** to move the selection by one day. Hold **Shift** to move it by 15 minutes.
 - Press **Delete** on a selected circle to clear that endpoint. Press **Backspace** on the line or either circle to clear both dates. Clearing the start removes the Queue entry. **Ctrl+Z** undoes the change.
 
-The **full-height green bar** marks the start of the current period in the lower header. It usually marks the start of today. Choose **Today** to bring it back into view.
+The **green bar** tracks local time. At noon it crosses the middle of today’s cell. If it scrolls out of view, an arrow on the time axis points toward it. Click the arrow or **Today** to jump back.
 
 A **brown bar** at the end of a due day spans the task and its visible descendants. A deadline alone adds no planning circles. Each nested deadline has its own marker. A red cap indicates that the task’s plan runs late. Change the due date in **Deadlines**.
 
-Enable **Descendant intervals** to see smaller lines below each ancestor’s plan. Hover over a line to identify the task. Folding a branch keeps these lines visible. The option starts off and Branchfold remembers your choice locally.
+Enable **Settings → Tree display → Descendant intervals** to see smaller lines below each ancestor’s plan. Hover over a line to identify the task. Folding a branch keeps these lines visible. The option starts off and Branchfold remembers your choice locally.
 
 If moving a task in Queue puts its start after its planned end, choose **!** on the row to correct either date.
 
 ### Explore the timeline
 
-The upper header starts with weeks and the lower header with days. Use **Shift + wheel** to scroll horizontally. Scroll over the upper header for larger jumps. Use the date field, arrows or **Today** to move to another date.
+The two labels beside the timeline identify the upper and lower scales. The chart starts at Week / Day. Use **Shift + wheel** to scroll horizontally. Scroll over the upper header for larger jumps. Use the date field, arrows or **Today** to move to another date.
 
-- **Change both rows together.** Double-click an upper period or use **−** to go from Week / Day to Month / Week, then Year / Month. Double-click a lower period or use **+** to go back one step. Changing the scale clears local expansions and combinations.
-- **Explore one period.** Long-press a lower period to expand it in place. For example, expand a day into hours, then an hour into quarter hours. Click any quarter hour to fold its hour, or any hour to fold its day. Other expanded periods stay open. With the keyboard, use **Enter** on a lower period to expand it and **×** beside the expanded period to fold it.
+- **Change both rows together.** Double-click an upper period or use **−** to go from Week / Day to Month / Week, then Year / Month. Double-click a lower period or use **+** for a finer scale, down to Day / Hour and Hour / Quarter. Each quarter spans 15 minutes. Changing the scale clears local expansions and combinations.
+- **Explore one period.** Long-press a lower period to expand it in place. A tint and colored underline distinguish each level of expansion. For example, expand a day into hours, then an hour into quarter hours. Click any quarter hour to fold its hour, or any hour to fold its day. Other expanded periods stay open. With the keyboard, use **Enter** on a lower period to expand it and **×** beside the expanded period to fold it.
 - Drag a period onto a neighboring period of the same scale in the same header to combine them. Click the combined period to separate them.
 
 These views keep all saved dates and times intact.

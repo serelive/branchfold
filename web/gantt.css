@@ -86,7 +86,8 @@ main.with-gantt { max-width: 1580px; }
   border-bottom: 1px solid var(--border);
   margin-bottom: 6px;
 }
-.time-controls { display: grid; align-content: center; gap: 4px; padding-right: 6px; }
+.time-controls { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+.time-controls > div:first-child { min-width: 0; padding-top: 4px; }
 .time-controls > div, .time-expanded, .time-expanded button, .gantt-field > div { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
 .time-controls button, .time-controls input, .time-expanded button, .gantt-field input {
   font: inherit; font-size: 12px; padding: 4px 7px; border-radius: 6px;
@@ -94,8 +95,18 @@ main.with-gantt { max-width: 1580px; }
 }
 .time-controls button:hover, .time-expanded button:hover, .gantt-field button[aria-pressed=true] { background: var(--selection); }
 .time-controls strong { color: var(--accent); font-size: 13px; padding: 0 4px; }
-.time-controls label { display: flex; align-items: center; font-size: 12px; gap: 3px; cursor: pointer; color: var(--muted); }
-.time-controls label input { accent-color: var(--path); }
+.time-controls .time-scale {
+  flex: none; display: grid; grid-template-columns: 24px auto; grid-template-rows: repeat(2, 36px);
+  gap: 0 7px; padding-right: 10px; border-right: 1px solid var(--border);
+}
+.time-scale button { padding: 3px; }
+.time-axis { min-width: 0; position: relative; }
+.time-locate {
+  position: absolute; top: 36px; transform: translateY(-50%); border: 0; border-radius: 6px;
+  padding: 2px 6px; font-size: 17px; background: var(--path); color: var(--surface); z-index: 2;
+}
+.time-locate.left { left: 2px; }
+.time-locate.right { right: 2px; }
 .time-header { min-width: 0; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--guide) transparent; }
 .time-upper, .time-lower { display: flex; width: max-content; padding-inline: var(--gutter); }
 .period { display: flex; align-items: center; justify-content: center; flex: none; gap: 5px; padding: 4px 2px; height: 36px; border: 0; font-size: 12px; color: var(--muted); user-select: none; touch-action: pan-y; cursor: grab; }
@@ -108,6 +119,16 @@ main.with-gantt { max-width: 1580px; }
 .time-upper .period span { position: sticky; left: 1px; background-color: var(--surface); }
 .time-upper .period.today span { background-color: var(--selection); }
 .time-upper .period span:last-child { left: 23px; }
+.period[data-depth="1"] { --level-color: var(--leaf); }
+.period[data-depth="2"] { --level-color: var(--blue); }
+.period[data-depth="3"] { --level-color: var(--flag); }
+.period[data-depth="4"] { --level-color: var(--path); }
+.time-lower .period:not([data-depth="0"]) {
+  background: color-mix(in srgb, var(--level-color) 11%, var(--surface));
+  border-bottom: 3px solid var(--level-color);
+}
+.time-lower .period:not([data-depth="0"]) .task-anchor { border-color: var(--level-color); }
+.time-lower .period.today:not([data-depth="0"]) { background: var(--selection); font-weight: 700; }
 .period.today { background: var(--selection); color: var(--accent); }
 .period.joining { background: var(--drop); outline: 2px solid var(--blue); outline-offset: -2px; }
 .period .task-anchor, .time-expanded .task-anchor { flex: none; height: 13px; width: 13px; }

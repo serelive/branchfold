@@ -494,7 +494,9 @@ it('keeps every ancestor deadline in focus and previews overlapping descendant p
   const row = (name: string) => screen.getByRole('treeitem', { name });
   const previews = () => Array.from(document.querySelectorAll<HTMLElement>('[data-track="Paper"] .gantt-descendant'));
   expect(previews()).toHaveLength(0);
-  fireEvent.click(screen.getByLabelText('Descendant intervals'));
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Descendant intervals' }));
+  fireEvent.click(button('Close settings'));
   expect(previews().map(el => el.title)).toEqual(['Section', 'Draft']);
   expect(previews()[0].style.top).not.toEqual(previews()[1].style.top);
   fireEvent.click(button('Node control Paper'));
@@ -508,7 +510,9 @@ it('keeps every ancestor deadline in focus and previews overlapping descendant p
   expect(loadForest(localStorage)).toEqual([paper]);
 });
 
-it('shows the local period start at each resolution and advances across a quarter-hour boundary', () => {
+const scaleLabels = () => Array.from(document.querySelectorAll('.time-scale strong'), el => el.textContent).join(' / ');
+
+it('shows the local time at each resolution and advances across a quarter-hour boundary', () => {
   vi.useFakeTimers();
   try {
     vi.setSystemTime(new Date(2028, 1, 29, 9, 29, 59));
@@ -517,25 +521,27 @@ it('shows the local period start at each resolution and advances across a quarte
     fireEvent.click(button('Gantt'));
     const current = () => document.querySelector<HTMLElement>('.time-lower .today')!;
     const marker = () => document.querySelector<HTMLElement>('.gantt-current');
-    const aligned = () => expect(marker()?.style.left).toBe(Number(current().dataset.period) * 72 + 'px');
+    const aligned = (fraction: number) => expect(parseFloat(marker()!.style.left))
+      .toBeCloseTo((Number(current().dataset.period) + fraction) * 72, 3);
+    expect(document.querySelector('.gantt-add')).toBeNull();
     expect(current().dataset.date).toBe(day);
-    aligned();
+    aligned((9 * 3600 + 1799) / 86400);
     fireEvent.click(current(), { detail: 0 });
     expect(current().textContent).toBe('09:00');
-    aligned();
+    aligned(1799 / 3600);
     fireEvent.click(current(), { detail: 0 });
     expect(current().textContent).toBe('09:15');
-    aligned();
+    aligned(899 / 900);
     act(() => vi.advanceTimersByTime(1000));
     expect(current().textContent).toBe('09:30');
-    aligned();
+    aligned(0);
     fireEvent.change(button('Jump to date'), { target: { value: '2030-04-03' } });
     expect(marker()).toBeNull();
     fireEvent.click(screen.getByText('Today'));
-    aligned();
+    aligned(0); // Today preserves the expanded quarter hour.
     fireEvent.click(button('Coarser scale'));
     expect(current().dataset.scale).toBe('Week');
-    aligned();
+    aligned((1 + 9.5 / 24) / 2); // February ends on Tuesday.
   } finally {
     cleanup();
     vi.useRealTimers();
@@ -548,14 +554,13 @@ it('changes global scale on double-click only and anchors each step to the chose
   fireEvent.click(button('Gantt'));
   const step = (side: 'upper' | 'lower', expected: string) => {
     const period = document.querySelector<HTMLElement>(`.time-${side} .period:nth-child(3)`)!;
-    const scale = document.querySelector('.time-controls strong')!;
-    const before = scale.textContent;
+    const before = scaleLabels();
     fireEvent.click(period, { detail: 1 });
     fireEvent.click(period, { detail: 2 });
-    expect(scale.textContent).toBe(before);
+    expect(scaleLabels()).toBe(before);
     const date = period.dataset.date;
     fireEvent.doubleClick(period);
-    expect(scale.textContent).toBe(expected);
+    expect(scaleLabels()).toBe(expected);
     if (expected !== before) expect(button('Jump to date').getAttribute('value')).toBe(date);
   };
   step('upper', 'Month / Week');
@@ -563,7 +568,9 @@ it('changes global scale on double-click only and anchors each step to the chose
   step('upper', 'Year / Month');
   step('lower', 'Month / Week');
   step('lower', 'Week / Day');
-  step('lower', 'Week / Day');
+  step('lower', 'Day / Hour');
+  step('lower', 'Hour / Quarter');
+  step('lower', 'Hour / Quarter');
   expect(document.querySelector('.time-expanded')).toBeNull();
   expect(loadForest(localStorage)).toEqual([task('Plan')]);
 });
@@ -583,7 +590,7 @@ it('distinguishes a local fold from a double-click on an expanded lower period',
       fireEvent.pointerUp(current());
       fireEvent.click(current(), { detail: 1 });
       expect(current().dataset.scale).toBe('Day');
-      expect(screen.getByText('Month / Week')).toBeTruthy();
+      expect(scaleLabels()).toBe('Month / Week');
     };
     const click = () => {
       fireEvent.pointerDown(current(), { button: 0, isPrimary: true });
@@ -598,7 +605,7 @@ it('distinguishes a local fold from a double-click on an expanded lower period',
     click();
     fireEvent.doubleClick(current());
     act(() => vi.advanceTimersByTime(500));
-    expect(screen.getByText('Week / Day')).toBeTruthy();
+    expect(scaleLabels()).toBe('Week / Day');
     expect(document.querySelector('.time-expanded')).toBeNull();
   } finally {
     cleanup();
@@ -606,7 +613,7 @@ it('distinguishes a local fold from a double-click on an expanded lower period',
   }
 });
 
-it('folds the immediate parent from any nested circle and leaves other expanded days open', () => {
+it('folds the immediate parent from any nested circle and leaves other expanded days open', async () => {
   saveForest(localStorage, [task('Plan')]);
   render(<App />);
   fireEvent.click(button('Gantt'));
@@ -617,9 +624,9 @@ it('folds the immediate parent from any nested circle and leaves other expanded 
   fireEvent.click(periods(tomorrow, 'Day')[0]);
   fireEvent.click(periods(day, 'Hour')[9]);
   fireEvent.click(periods(day, 'Quarter hour')[3].querySelector('.task-anchor')!, { detail: 1 });
-  expect(periods(day, 'Hour')).toHaveLength(24);
+  await vi.waitFor(() => expect(periods(day, 'Hour')).toHaveLength(24));
   fireEvent.click(periods(day, 'Hour')[17].querySelector('.task-anchor')!, { detail: 1 });
-  expect(periods(day, 'Day')).toHaveLength(1);
+  await vi.waitFor(() => expect(periods(day, 'Day')).toHaveLength(1));
   expect(periods(tomorrow, 'Hour')).toHaveLength(24);
 });
 

@@ -7,7 +7,9 @@ export type Calendar = { scale: number; anchor: number; expanded: Period[]; comb
 export const initialCalendar = (date: string): Calendar => ({ scale: 2, anchor: dayTick(date), expanded: [], combined: [] });
 
 function floor(tick: number, scale: Scale) {
-  const date = new Date(tick * 900000);
+  if (scale === 'Quarter hour') return Math.floor(tick);
+  if (scale === 'Hour') return Math.floor(tick / 4) * 4;
+  const date = new Date(Math.floor(tick / DAY) * DAY * 900000);
   if (scale === 'Year') date.setUTCMonth(0, 1);
   if (scale === 'Month') date.setUTCDate(1);
   if (scale === 'Week') date.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7);
@@ -48,7 +50,7 @@ export function timeline(calendar: Calendar) {
   const unit = scales[scale];
   const origin = floor(anchor, unit);
   const start = Math.max(firstTick, advance(origin, unit, -1));
-  const end = Math.min(lastTick, advance(origin, unit, [3, 7, 5][scale]));
+  const end = Math.min(lastTick, advance(origin, unit, [3, 7, 5, 2, 10][scale]));
   const upper: Period[] = [], lower: Period[] = [];
   function fill(from: number, to: number, level: number) {
     for (let x = from; x < to;) {

@@ -5,7 +5,7 @@ import { updateNode, type TaskNode } from './tree';
 export const DAY = 96;
 export const dayTick = (date: string) => Date.parse(date) / 900000;
 export function localTick(now = new Date()) {
-  return dayTick(localDay(now)) + now.getHours() * 4 + Math.floor(now.getMinutes() / 15);
+  return dayTick(localDay(now)) + now.getHours() * 4 + (now.getMinutes() * 60 + now.getSeconds()) / 900;
 }
 export const firstTick = dayTick('0001-01-01');
 export const lastTick = dayTick('9999-12-31') + DAY;

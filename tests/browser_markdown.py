@@ -40,7 +40,7 @@ def keys(*values):
   else:a += [{'type':'keyDown','value':value},{'type':'keyUp','value':value}]
  req('/actions',{'actions':[{'type':'key','id':'keys','actions':a}]})
 def button(label):
- settings_labels={'Directory guides','Ancestor titles','Unchecked branch bars','Expanded branch bars','Leaf drawings','Export JSON','Import JSON','Export Markdown','Import Markdown'}
+ settings_labels={'Descendant intervals','Directory guides','Ancestor titles','Unchecked branch bars','Expanded branch bars','Leaf drawings','Export JSON','Import JSON','Export Markdown','Import Markdown'}
  in_settings=label in settings_labels
  if in_settings and js('return document.querySelector(".settings-trigger")?.getAttribute("aria-expanded")==="false"'):
   click('.settings-trigger')
@@ -684,6 +684,8 @@ for trigger in ['.queue-trigger','.deadline-trigger']:
  click('.queue-resize')
  assert js('return !!document.querySelector(".queue-page") && !document.querySelector(".workspace").getClientRects().length')
  assert js('return document.querySelector(".time-queue").clientWidth>800')
+ assert js('''const line=document.querySelector('.queue-today-line');
+ return line.offsetHeight===6 && line.closest('.queue-day').querySelector('time[aria-current]')!==null''')
  (ARTIFACTS/(trigger[1:]+'-page.png')).write_bytes(base64.b64decode(req('/screenshot')))
  click('.queue-resize')
  assert js('return !!document.querySelector(".workspace").getClientRects().length')
@@ -715,10 +717,28 @@ def aligned(count):
 def current_line():
  assert js('''const line=document.querySelector('.gantt-current').getBoundingClientRect();
  const tracks=document.querySelectorAll('.gantt-track'), period=document.querySelector('.time-lower .today').getBoundingClientRect();
- return Math.abs(line.left+line.width/2-period.left)<1 && Math.abs(line.top-tracks[0].getBoundingClientRect().top)<1 &&
+ const d=new Date(), progress=(d.getHours()*60+d.getMinutes())/1440;
+ return Math.abs(line.left+line.width/2-period.left-period.width*progress)<1 && Math.abs(line.top-tracks[0].getBoundingClientRect().top)<1 &&
  line.bottom>=tracks[tracks.length-1].getBoundingClientRect().bottom-1''')
 aligned(5)
 current_line()
+assert js("""return [...document.querySelectorAll('.time-scale strong')].every((label,i)=>{
+ const a=label.getBoundingClientRect(), b=document.querySelectorAll('.time-header > div')[i].getBoundingClientRect();
+ return Math.abs(a.y+a.height/2-b.y-b.height/2)<1})""")
+js('document.querySelector(".time-header").scrollLeft=9999')
+wait('document.querySelector(".time-locate.left")')
+click('.time-locate')
+wait('!document.querySelector(".time-locate")')
+js('document.querySelector(".time-header").scrollLeft=0')
+wait('document.querySelector(".time-locate.right")')
+click('.time-locate')
+wait('!document.querySelector(".time-locate")')
+for unit in ('Hour','Quarter hour'):
+ button('Finer scale')
+ assert js('return document.querySelector(".time-lower .today").dataset.scale')==unit
+for _ in range(2): button('Coarser scale')
+button('Today')
+print('PASS: aligned scale labels, locate current time in both directions and fine scales')
 assert js("""const root=getComputedStyle(document.documentElement);
 return [['.gantt-current','--path'],['.gantt-deadline','--flag']].every(([sel,key])=>{
  const marker=getComputedStyle(document.querySelector(sel)), probe=document.createElement('span');
@@ -816,7 +836,7 @@ const start=rect('[data-track="Workshop"] .gantt-grip.start'), end=rect('[data-t
 return Math.abs(start.x+start.width/2-rect(arguments[0]).left)<1 && Math.abs(end.x+end.width/2-rect(arguments[1]).right)<1""",daycell(1),daycell(2))
 keys(('\ue009','z'))
 assert stored()==saved_plan
-click('.time-controls input[type=checkbox]')
+button('Descendant intervals')
 assert js("""return document.querySelectorAll('[data-track="Workshop"] .gantt-descendant').length""")==1
 print('PASS: direct square drags in both directions, click and Escape cancellation, atomic undo and descendant intervals')
 def wheel(selector,delta):
@@ -832,7 +852,7 @@ combine_days()
 wait('document.querySelector(".time-lower [data-combined]")')
 assert js('return document.querySelectorAll(".time-lower .period").length===41')
 click('.time-lower [data-combined]')
-assert not js('return document.querySelector(".time-lower [data-combined]")')
+wait('!document.querySelector(".time-lower [data-combined]")')
 click(daycell(1))
 assert not js('return document.querySelector("[data-scale=Hour]")')
 pointer_actions([{'type':'pointerMove','origin':js('return document.querySelector(arguments[0])',daycell(1)),'x':0,'y':0},
@@ -842,6 +862,7 @@ pointer_actions([{'type':'pointerMove','origin':js('return document.querySelecto
  {'type':'pointerDown','button':0},{'type':'pause','duration':620},{'type':'pointerUp','button':0}])
 wait(r'document.querySelectorAll("[data-scale=Hour]").length===23 && document.querySelectorAll("[data-scale=\"Quarter hour\"]").length===4')
 aligned(7)
+assert js('''return new Set([0,1,2].map(n=>getComputedStyle(document.querySelector('.time-lower [data-depth="'+n+'"]')).borderBottomColor)).size===3''')
 (ARTIFACTS/'gantt-detail.png').write_bytes(base64.b64decode(req('/screenshot')))
 assert stored()==saved_plan
 link_points(project,'.time-lower [data-scale="Quarter hour"][title*="02:15"]','.time-lower [data-scale="Quarter hour"][title*="02:45"]')
@@ -866,20 +887,20 @@ assert stored()==saved_plan
 print('PASS: clicking an expanded period circle or label folds the immediate parent')
 button('Today')
 click('.time-upper .today')
-assert js('return document.querySelector(".time-controls strong").textContent==="Week / Day"')
+assert js('return [...document.querySelectorAll(".time-scale strong")].map(x=>x.textContent).join(" / ")==="Week / Day"')
 time.sleep(.6)
 double_tab('.time-upper .today')
-wait('document.querySelector(".time-controls strong").textContent==="Month / Week"')
+wait('[...document.querySelectorAll(".time-scale strong")].map(x=>x.textContent).join(" / ")==="Month / Week"')
 assert not js('return document.querySelector(".time-expanded")')
 click('.time-lower .today')
-assert js('return document.querySelector(".time-controls strong").textContent==="Month / Week"')
+assert js('return [...document.querySelectorAll(".time-scale strong")].map(x=>x.textContent).join(" / ")==="Month / Week"')
 time.sleep(.6)
 pointer_actions([{'type':'pointerMove','origin':js('return document.querySelector(".time-lower .today")'),'x':0,'y':0},
  {'type':'pointerDown','button':0},{'type':'pause','duration':620},{'type':'pointerUp','button':0}])
 wait('document.querySelector(".time-expanded") && document.querySelector(".time-lower .today").dataset.scale==="Day"')
-assert js('return document.querySelector(".time-controls strong").textContent==="Month / Week"')
+assert js('return [...document.querySelectorAll(".time-scale strong")].map(x=>x.textContent).join(" / ")==="Month / Week"')
 double_tab('.time-lower .today')
-wait('document.querySelector(".time-controls strong").textContent==="Week / Day"')
+wait('[...document.querySelectorAll(".time-scale strong")].map(x=>x.textContent).join(" / ")==="Week / Day"')
 assert not js('return document.querySelector(".time-expanded")')
 assert stored()==saved_plan
 print('PASS: single clicks keep scale and double-clicks zoom in opposite directions')

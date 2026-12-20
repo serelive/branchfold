@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ButtonHTMLAttributes } from 'react';
 import { createPortal } from 'react-dom';
-import { DAY, dayOf, dayTick, inOrder, interval, shiftInterval, plan, type PlanEdit, stamp, tickOf, timeOf, type Endpoint, type Stamp } from './gantt';
+import { DAY, dayOf, dayTick, firstTick, lastTick, localTick, inOrder, interval, shiftInterval, plan, type PlanEdit, stamp, tickOf, timeOf, type Endpoint, type Stamp } from './gantt';
 import { offsetDay } from './queue';
 import { adjacent, advance, atPosition, combine, deadlinePosition, initialCalendar, intervalDelta, position, scales, snap, timeline, togglePeriod, type Calendar, type Period, type Timeline } from './timeline';
 import { useUI } from './preferences';
@@ -50,23 +50,55 @@ export function useTimeline(now: number, enabled: boolean) {
       root.removeEventListener('wheel', wheel);
     };
   }, [axis, enabled, calendar]);
-  const current = axis.lower.find(p => p.start <= now && now < p.end);
-  return { calendar, axis, header, viewport, change, current, now };
+  return { calendar, axis, header, viewport, change };
+}
+
+// Keep clock updates local to the header and marker, outside the task tree.
+function useClock() {
+  const [now, setNow] = useState(() => localTick());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(localTick()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return now;
 }
 
 export function GanttCurrent({ view }: { view: ReturnType<typeof useTimeline> }) {
   const { t } = useUI();
-  if (!view.current) return null;
+  const now = useClock();
+  if (now < view.axis.start || now >= view.axis.end) return null;
   return <li className="gantt-deadlines" role="none">
-    <div className="gantt-current" role="img" aria-label={t('Start of current period')}
-      style={{ left: xAt(view.axis, view.current.start) }} />
+    <div className="gantt-current" role="img" aria-label={t('Current time')}
+      style={{ left: xAt(view.axis, now) }} />
   </li>;
 }
 
-export function GanttHeader({ view, today }: { view: ReturnType<typeof useTimeline>; today: string }) {
-  const { t, chinese, showIntervals, setShowIntervals } = useUI();
+export function GanttHeader({ view }: { view: ReturnType<typeof useTimeline> }) {
+  const { t, chinese } = useUI();
   const { calendar, axis, header, change } = view;
   const { scale, expanded } = calendar;
+  const now = useClock();
+  const [bounds, setBounds] = useState({ left: 0, right: 0 });
+  const point = xAt(axis, now);
+  const outside = now < axis.start || point < bounds.left ? 'left'
+    : now >= axis.end || point >= bounds.right ? 'right' : undefined;
+  useLayoutEffect(() => {
+    const strip = header.current!;
+    const gutter = parseFloat(getComputedStyle(strip.firstElementChild!).paddingLeft || '0');
+    const update = () => {
+      const left = strip.scrollLeft - gutter;
+      setBounds({ left, right: left + strip.clientWidth });
+    };
+    const observer = typeof ResizeObserver !== 'undefined' && new ResizeObserver(update);
+    if (observer) observer.observe(strip);
+    strip.addEventListener('scroll', update);
+    update();
+    return () => {
+      if (observer) observer.disconnect();
+      strip.removeEventListener('scroll', update);
+    };
+  }, [axis, header]);
+  const locate = () => change({ ...calendar, anchor: Math.floor(now) }, now);
   const gesture = useRef<{ period: Period; x: number; y: number; moved: boolean; timer?: number } | null>(null);
   const [over, setOver] = useState<Period>();
   const skip = useRef(false);
@@ -109,7 +141,7 @@ export function GanttHeader({ view, today }: { view: ReturnType<typeof useTimeli
       scales[scales.indexOf(period.scale) + 1] === p.scale);
     const compact = !upper && (p.combined || p.scale === 'Week') && p.scale !== 'Hour' && p.scale !== 'Quarter hour';
     const canExpand = !upper && !p.combined && p.scale !== 'Quarter hour';
-    const canZoom = upper ? scale > 0 : scale < 2;
+    const canZoom = upper ? scale > 0 : scale < scales.length - 2;
     const zoomAxis = () => zoom(scale + (upper ? -1 : 1), p.start);
     const hint = [
       t(p.scale), (p.scale === 'Hour' || p.scale === 'Quarter hour' ? dayOf(p.start) + ' ' : '') + text,
@@ -117,9 +149,9 @@ export function GanttHeader({ view, today }: { view: ReturnType<typeof useTimeli
       canExpand && t('Hold to expand'),
       canZoom && t(upper ? 'Double-click for coarser scale' : 'Double-click for finer scale'),
     ].filter(Boolean).join(' · ');
-    const active = p.start <= view.now && p.end > view.now;
+    const active = p.start <= now && p.end > now;
     return <button key={p.start} data-period={i} data-scale={p.scale} data-date={dayOf(p.start)}
-      data-combined={p.combined} title={hint} aria-label={hint}
+      data-depth={upper ? 0 : scales.indexOf(p.scale) - scale - 1} data-combined={p.combined} title={hint} aria-label={hint}
       className={'period' + (active ? ' today' : '') + (over === p ? ' joining' : '')}
       style={{ width: upper ? xAt(axis, p.end) - xAt(axis, p.start) : width }}
       onPointerDown={event => {
@@ -172,28 +204,36 @@ export function GanttHeader({ view, today }: { view: ReturnType<typeof useTimeli
     </button>;
   }
   const anchor = dayOf(calendar.anchor);
-  const previous = axis.start;
-  const next = advance(axis.start, scales[scale], 2);
-  function jump(date: string) { if (stamp(date)) change({ ...calendar, anchor: dayTick(date) }); }
+  function step(by: number) {
+    const origin = axis.upper.find(p => p.start <= calendar.anchor && calendar.anchor < p.end);
+    const tick = by > 0 ? origin?.end ?? axis.end : advance(origin?.start ?? axis.start, scales[scale], -1);
+    change({ ...calendar, anchor: Math.max(firstTick, Math.min(lastTick - 1, tick)) });
+  }
+  function jump(date: string) {
+    if (stamp(date)) change({ ...calendar, anchor: dayTick(date) + calendar.anchor % DAY });
+  }
   return <div className="gantt-heading" role="group" aria-label={t('Gantt chart')}>
     <div className="time-controls">
       <div>
-        <button title={t('Previous period')} aria-label={t('Previous period')} onClick={() => jump(dayOf(previous))}>‹</button>
+        <button title={t('Previous period')} aria-label={t('Previous period')} onClick={() => step(-1)}>‹</button>
         <input type="date" aria-label={t('Jump to date')} value={anchor} min="0001-01-01" max="9999-12-31" onChange={e => jump(e.target.value)} />
-        <button title={t('Next period')} aria-label={t('Next period')} onClick={() => jump(dayOf(next))}>›</button>
-        <button onClick={() => change({ ...calendar, anchor: dayTick(today) }, view.current?.start ?? view.now)}>{t('Today')}</button>
+        <button title={t('Next period')} aria-label={t('Next period')} onClick={() => step(1)}>›</button>
+        <button onClick={locate}>{t('Today')}</button>
       </div>
-      <div>
+      <div className="time-scale">
         <button disabled={!scale} title={t('Coarser scale')} aria-label={t('Coarser scale')} onClick={() => zoom(scale - 1, calendar.anchor)}>−</button>
-        <strong>{t(scales[scale])} / {t(scales[scale + 1])}</strong>
-        <button disabled={scale === 2} title={t('Finer scale')} aria-label={t('Finer scale')} onClick={() => zoom(scale + 1, calendar.anchor)}>+</button>
-        <label><input type="checkbox" checked={showIntervals} onChange={e => setShowIntervals(e.target.checked)} />
-          {t('Descendant intervals')}</label>
+        <strong>{t(scales[scale])}</strong>
+        <button disabled={scale === scales.length - 2} title={t('Finer scale')} aria-label={t('Finer scale')} onClick={() => zoom(scale + 1, dayOf(now) === anchor ? Math.floor(now) : calendar.anchor)}>+</button>
+        <strong>{t(scale === 4 ? 'Quarter' : scales[scale + 1])}</strong>
       </div>
     </div>
-    <div className="time-header" ref={header}>
-      <div className="time-upper">{axis.upper.map((p, i) => cell(p, i, true))}</div>
-      <div className="time-lower">{axis.lower.map((p, i) => cell(p, i, false))}</div>
+    <div className="time-axis">
+      <div className="time-header" ref={header}>
+        <div className="time-upper">{axis.upper.map((p, i) => cell(p, i, true))}</div>
+        <div className="time-lower">{axis.lower.map((p, i) => cell(p, i, false))}</div>
+      </div>
+      {outside && <button className={'time-locate ' + outside} onClick={locate}
+        title={t('Show current time')} aria-label={t('Show current time')}>{outside === 'left' ? '←' : '→'}</button>}
     </div>
     {!!expanded.length && <div className="time-expanded">{expanded.map(p =>
       <button key={p.scale + p.start} onClick={() => toggle(p)} title={t('Collapse')}>
@@ -244,11 +284,10 @@ type Target = Endpoint | 'interval';
 type TrackProps = {
   node: TaskNode;
   axis: Timeline;
-  today: string;
   update: (edit: PlanEdit) => void;
 };
 
-export function GanttTrack({ node, axis, today, update }: TrackProps) {
+export function GanttTrack({ node, axis, update }: TrackProps) {
   const { t, showIntervals } = useUI();
   const title = node.title || t('Untitled task');
   const original = plan(node);
@@ -425,11 +464,11 @@ export function GanttTrack({ node, axis, today, update }: TrackProps) {
         </output>}
       </>}
     </div>
-    <button className={'gantt-add' + (conflict ? ' danger' : '')} title={t('Edit dates for {title}', { title })}
+    {date && <button className={'gantt-add' + (conflict ? ' danger' : '')} title={t('Edit dates for {title}', { title })}
       aria-label={t('Edit dates for {title}', { title })} onClick={event => {
         const side = start && !end ? 'end' : 'start';
-        edit(side, event.currentTarget.getBoundingClientRect(), date ?? today);
-      }}>{conflict ? '!' : date ? '…' : '+'}</button>
+        edit(side, event.currentTarget.getBoundingClientRect(), date);
+      }}>{conflict ? '!' : '…'}</button>}
     {field && createPortal(<form className="gantt-field" role="dialog" aria-label={title}
       style={{ left: Math.max(6, Math.min(field.x, innerWidth - 298)), top: Math.max(6, Math.min(field.y, innerHeight - 192)) }}
       onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setField(undefined); }}
