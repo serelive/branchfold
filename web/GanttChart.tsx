@@ -70,6 +70,7 @@ export function GanttHeader({ view, today }: { view: ReturnType<typeof useTimeli
   const gesture = useRef<{ period: Period; x: number; y: number; moved: boolean; timer?: number } | null>(null);
   const [over, setOver] = useState<Period>();
   const skip = useRef(false);
+  const pendingClick = useRef<number>(undefined);
   const format = new Intl.DateTimeFormat(chinese ? 'zh-CN' : 'en-US', { timeZone: 'UTC', day: 'numeric', month: 'short' });
   const short = (tick: number) => format.format(new Date(tick * 900000));
   function label(p: Period): string {
@@ -95,6 +96,7 @@ export function GanttHeader({ view, today }: { view: ReturnType<typeof useTimeli
     gesture.current = null; setOver(undefined);
   }
   useEffect(() => () => clearTimeout(gesture.current?.timer), []);
+  useEffect(() => () => clearTimeout(pendingClick.current), [calendar]);
   function destination(event: PointerEvent, upper: boolean) {
     const el = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-period]');
     if (!el || !!el.closest('.time-upper') !== upper) return;
@@ -106,14 +108,16 @@ export function GanttHeader({ view, today }: { view: ReturnType<typeof useTimeli
     const parent = !upper && expanded.find(period => period.start <= p.start && p.start < period.end &&
       scales[scales.indexOf(period.scale) + 1] === p.scale);
     const compact = !upper && (p.combined || p.scale === 'Week') && p.scale !== 'Hour' && p.scale !== 'Quarter hour';
-    const canToggle = p.combined || (upper ? scale > 0 : p.scale !== 'Quarter hour');
-    const action = p.combined ? 'Separate' : upper ? 'Coarser scale' : 'Hold to expand';
-    const hint = t(p.scale) + ' · ' + (p.scale === 'Hour' || p.scale === 'Quarter hour' ? dayOf(p.start) + ' ' : '') + text + (canToggle ? ' · ' + t(action) : '');
+    const canExpand = !upper && !p.combined && p.scale !== 'Quarter hour';
+    const canZoom = upper ? scale > 0 : scale < 2;
+    const zoomAxis = () => zoom(scale + (upper ? -1 : 1), p.start);
+    const hint = [
+      t(p.scale), (p.scale === 'Hour' || p.scale === 'Quarter hour' ? dayOf(p.start) + ' ' : '') + text,
+      p.combined ? t('Separate') : parent && t('Click to fold') + ' ' + label(parent),
+      canExpand && t('Hold to expand'),
+      canZoom && t(upper ? 'Double-click for coarser scale' : 'Double-click for finer scale'),
+    ].filter(Boolean).join(' · ');
     const active = p.start <= view.now && p.end > view.now;
-    const activate = () => {
-      if (upper && !p.combined && scale > 0) zoom(scale - 1, p.start);
-      else if (canToggle) toggle(p);
-    };
     return <button key={p.start} data-period={i} data-scale={p.scale} data-date={dayOf(p.start)}
       data-combined={p.combined} title={hint} aria-label={hint}
       className={'period' + (active ? ' today' : '') + (over === p ? ' joining' : '')}
@@ -121,12 +125,10 @@ export function GanttHeader({ view, today }: { view: ReturnType<typeof useTimeli
       onPointerDown={event => {
         if (event.button !== 0 || event.isPrimary === false) return;
         skip.current = false;
-        // Keep the circle as the click target even after pointer capture.
-        const target = event.target as HTMLElement;
-        const capture = parent && target.classList.contains('task-anchor') ? target : event.currentTarget;
-        capture.setPointerCapture?.(event.pointerId);
-        const timer = !upper && !p.combined && canToggle ? window.setTimeout(() => {
-          skip.current = true; reset(); activate();
+        clearTimeout(pendingClick.current);
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+        const timer = canExpand ? window.setTimeout(() => {
+          skip.current = true; reset(); toggle(p);
         }, holdDelay) : undefined;
         gesture.current = { period: p, x: event.clientX, y: event.clientY, moved: false, timer };
       }}
@@ -144,14 +146,28 @@ export function GanttHeader({ view, today }: { view: ReturnType<typeof useTimeli
         reset();
       }}
       onPointerCancel={reset} onLostPointerCapture={reset}
-      onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); reset(); } }}
+      onKeyDown={event => {
+        if (event.key === 'Escape') { event.stopPropagation(); clearTimeout(pendingClick.current); reset(); }
+      }}
       onClick={event => {
-        if (event.detail && skip.current) return;
-        if (parent && (event.target as HTMLElement).classList.contains('task-anchor')) toggle(parent);
-        else if (!event.detail || upper || p.combined) activate();
+        if (!event.detail) {
+          if (p.combined || canExpand) toggle(p);
+          else if (parent) toggle(parent);
+          else if (upper && canZoom) zoomAxis();
+          return;
+        }
+        const single = p.combined ? p : parent;
+        if (!single || skip.current || event.detail > 1) return;
+        // Only defer a local fold or split when the same cell can also zoom.
+        if (canZoom) pendingClick.current = window.setTimeout(() => toggle(single), 300);
+        else toggle(single);
+      }}
+      onDoubleClick={() => {
+        clearTimeout(pendingClick.current);
+        if (!skip.current && canZoom) zoomAxis();
       }}>
-      <span className={'task-anchor parent' + (canToggle && (!upper || p.combined) ? ' folded' : '')}
-        title={parent ? t('Collapse') + ' · ' + label(parent) : undefined} />
+      <span className={'task-anchor parent' + (canExpand || p.combined ? ' folded' : '')}
+        title={parent && !p.combined ? t('Collapse') + ' · ' + label(parent) : undefined} />
       <span>{compact ? dayOf(p.start).slice(-2) + '–' + dayOf(p.end - 1).slice(-2) : text}</span>
     </button>;
   }

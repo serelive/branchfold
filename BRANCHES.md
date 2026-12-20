@@ -1,6 +1,6 @@
 # Branchfold development tree
 
-Current focus: try moving subtasks between projects and reading nested deadlines on touch devices.
+Current focus: check task moves, nested deadlines and Gantt period gestures on touch devices.
 
 Issues and PRs hold individual discussions. This tree tracks milestones, not Git branches or automatic authorization. See [product direction](docs/product-decisions.md) and [completed branch-1 history](docs/archive/BRANCHES_b1_v3.md).
 
@@ -162,8 +162,10 @@ Issues and PRs hold individual discussions. This tree tracks milestones, not Git
   - [x] Draw paired time markers and move a selected endpoint or whole interval by pointer or keyboard. Verify 207 tests, both builds, Firefox and VS Code.
   - [x] Fill the current-period and deadline bars while keeping their width and alignment.
   - [x] Mirror the visible tree beside the timeline, highlight selection and distinguish root, branch and leaf intervals. Verify 217 tests, both builds, Firefox hierarchy and alignment in light and dark themes, and VS Code integration.
+  - [x] Double-click either time header to change both scales. Long-press a lower period to expand it and click a child period to fold its parent. Verify both gestures in Firefox.
 - [x] Add [All and Deadlines views](docs/user-guide.md#browse-across-workspaces) across browser workspaces
   - [x] Show dated children as roots and under their parents. Keep edits synchronized without adding metadata.
   - [x] Protect root placement and allow subtask moves across projects with shared undo. Test [matching IDs, stale edits and storage rollback](tests/workspaceViews.test.tsx).
   - [x] Verify 215 tests, TypeScript, both builds, Firefox drag and keyboard regressions, and VS Code integration.
   - [x] Sort deadline roots by due date and queue order. Verify direct Gantt drags and parent folding in Firefox, 217 tests, both builds and VS Code integration.
+  - [x] Hide finished roots and descendants in Deadlines. Preserve completion previews, undo and keyboard moves among visible siblings. Verify 221 tests, both builds, Firefox and VS Code integration.

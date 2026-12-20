@@ -121,18 +121,21 @@ export function moveNode(forest: Forest, id: string, parentId: string | null, in
 }
 
 export type OutlineMove = 'up' | 'down' | 'indent' | 'outdent';
-export function outlineMove(forest: Forest, id: string, direction: OutlineMove, outline = forest): Forest {
-  const location = nodeLocation(outline, id);
+export function outlineMove(forest: Forest, row: string, direction: OutlineMove, outline = forest,
+  taskId: (row: string) => string = id => id): Forest {
+  const location = nodeLocation(outline, row);
   if (!location) return forest;
+  const id = taskId(row);
   const { siblings, index, parentId } = location;
-  if (direction === 'up') return index > 0 ? moveRelative(forest, id, siblings[index - 1].id, 'before') : forest;
-  if (direction === 'down') return index < siblings.length - 1 ? moveRelative(forest, id, siblings[index + 1].id, 'after') : forest;
+  if (direction === 'up') return index > 0 ? moveRelative(forest, id, taskId(siblings[index - 1].id), 'before') : forest;
+  if (direction === 'down') return index < siblings.length - 1 ? moveRelative(forest, id, taskId(siblings[index + 1].id), 'after') : forest;
   if (direction === 'indent') {
-    const previous = siblings[index - 1];
-    return previous ? moveNode(forest, id, previous.id, findNode(forest, previous.id)!.children.length) : forest;
+    if (!index) return forest;
+    const previous = taskId(siblings[index - 1].id);
+    return moveNode(forest, id, previous, findNode(forest, previous)!.children.length);
   }
   if (parentId === null) return forest;
-  const parent = nodeLocation(forest, parentId)!;
+  const parent = nodeLocation(forest, taskId(parentId))!;
   return moveNode(forest, id, parent.parentId, parent.index + 1);
 }
 

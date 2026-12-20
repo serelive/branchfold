@@ -8,7 +8,9 @@ Each workspace has its own tasks and tool list. Each time you enter a workspace,
 
 ### Browse across workspaces
 
-Choose **All** beside the workspace tabs to see every project in workspace order. Choose **Deadlines** there to see each task with its own due date as a root, including leaves. The earliest deadline appears first. Tasks due on the same day follow their order in the Deadlines queue. A dated child also stays under its dated parent. You can fold each appearance independently. Editing either updates the same task. Finished-work filters still apply.
+Choose **All** beside the workspace tabs to see every project in workspace order. Choose **Deadlines** there to see unfinished tasks with their own due dates as roots, earliest first. Tasks due on the same day follow their order in the Deadlines queue. A dated child also stays under its dated parent. You can fold each appearance independently. Editing either updates the same task.
+
+Finishing a task hides every appearance in the **Deadlines** tree, even when your settings show finished work. Its deadline stays saved. Use **Undo** or reopen the task in its workspace or the Deadlines queue to bring it back.
 
 Each root shows its source workspace. Rename or complete it, press **C** to add a child, or drag subtasks between roots. Moving a subtask to another workspace’s project transfers it there. **Undo** reverses both sides together.
 
@@ -125,9 +127,9 @@ If moving a task in Queue puts its start after its planned end, choose **!** on 
 
 The upper header starts with weeks and the lower header with days. Use **Shift + wheel** to scroll horizontally. Scroll over the upper header for larger jumps. Use the date field, arrows or **Today** to move to another date.
 
-- Long-press a day in the lower header to see its hours. Long-press an hour to see four quarter hours. With the keyboard, focus a period and press **Enter**. Expand several periods independently. Click any quarter-hour circle to fold its hour, or an hour circle to fold its day. You can also use **×** beside an expanded period.
+- **Change both rows together.** Double-click an upper period or use **−** to go from Week / Day to Month / Week, then Year / Month. Double-click a lower period or use **+** to go back one step. Changing the scale clears local expansions and combinations.
+- **Explore one period.** Long-press a lower period to expand it in place. For example, expand a day into hours, then an hour into quarter hours. Click any quarter hour to fold its hour, or any hour to fold its day. Other expanded periods stay open. With the keyboard, use **Enter** on a lower period to expand it and **×** beside the expanded period to fold it.
 - Drag a period onto a neighboring period of the same scale in the same header to combine them. Click the combined period to separate them.
-- Click an upper period or **−** to change the whole timeline to months and weeks, then years and months. Use **+** to return to a finer scale. Changing the global scale clears local expansions and combinations.
 
 These views keep all saved dates and times intact.
 

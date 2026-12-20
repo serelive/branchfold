@@ -38,6 +38,37 @@ it('orders deadline roots across workspaces by date and queue rank without sorti
   expect(view.forest).toEqual([later, first]);
 });
 
+it('hides finished roots and children only in Deadlines, preserving dates and undo', async () => {
+  const project = due('Paper', { ...task('Done'), done: true }, due('Draft'));
+  saveForest(localStorage, [project, { ...due('Submitted', due('Reopened')), done: true }]);
+  render(<App />);
+  const user = userEvent.setup();
+  await user.click(button('Deadlines workspace view'));
+  expect(roots()).toEqual(['Paper', 'Draft', 'Reopened']);
+  expect(screen.queryByRole('treeitem', { name: 'Done' })).toBeNull();
+  expect(rows('Draft')).toHaveLength(2);
+  await user.click(rows('Draft')[0]);
+  await user.keyboard(' ');
+  expect(screen.queryByRole('treeitem', { name: 'Draft' })).toBeNull();
+  expect(loadForest(localStorage)[0].children[1]).toEqual({ ...due('Draft'), done: true });
+  await user.click(button('Undo'));
+  expect(rows('Draft')).toHaveLength(2);
+  await user.click(button('Redo'));
+  expect(roots()).toEqual(['Paper', 'Reopened']);
+  await user.click(button('All workspace view'));
+  expect(rows('Draft')[0].classList.contains('done')).toBe(true);
+});
+
+it('skips completed siblings when indenting in the Deadlines tree', async () => {
+  saveForest(localStorage, [due('Paper', task('Plan'), { ...task('Done'), done: true }, task('Notes'))]);
+  render(<App />);
+  const user = userEvent.setup();
+  await user.click(button('Deadlines workspace view'));
+  await user.click(rows('Notes')[0]);
+  await user.keyboard('{Control>}{ArrowRight}{/Control}');
+  expect(loadForest(localStorage)[0].children).toEqual([task('Plan', task('Notes')), { ...task('Done'), done: true }]);
+});
+
 it('projects roots in workspace order and saves edits against the correct copy of an imported ID', async () => {
   const user = setup();
   const original = { ...localStorage };
@@ -108,7 +139,7 @@ it('shows an empty view without writing a workspace and responds to newly assign
   render(<App />);
   const user = userEvent.setup();
   await user.click(button('Deadlines workspace view'));
-  expect(screen.getByText('No visible tasks have a deadline.')).toBeTruthy();
+  expect(screen.getByText('No unfinished tasks with deadlines to show.')).toBeTruthy();
   expect(screen.queryByText('+ Add root task')).toBeNull();
   await user.click(button('All workspace view'));
   await user.click(rows('Leaf')[0]);

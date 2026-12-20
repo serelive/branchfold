@@ -262,7 +262,9 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
   const pointer = useRef<{ id: string; x: number; y: number; startX: number; startY: number; active: boolean; entry?: QueueEntry } | null>(null);
   const dropRef = useRef<Drop | null>(null);
   // During a long press keep the row under the pointer until release.
-  const displayForest = completionPreview ? projectRows(toggleCompletion(filtered, taskId(completionPreview))) : outline;
+  const displayForest = !completionPreview ? outline : combined && view === 'deadlines'
+    ? combined.project(filtered, taskId(completionPreview))
+    : toggleCompletion(outline, completionPreview);
   const scope = viewRootId ? findNode(displayForest, viewRootId) : undefined;
   const scopePath = scope ? nodePath(outline, scope.id) : [];
   const deadlineAboveScope = scopePath.slice(0, -1).reduce<string | undefined>(
@@ -564,7 +566,8 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
   function move(id: string, direction: OutlineMove, edit = false) {
     const parent = view && nodeLocation(outline, id)?.parentId;
     if (fixedRoot(id) || (direction === 'outdent' && parent && fixedRoot(parent))) return;
-    const next = outlineMove(forest, taskId(id), direction, filtered);
+    // A hidden completed sibling must not become an indent or reorder target.
+    const next = outlineMove(forest, id, direction, outline, taskId);
     // Indenting while editing should expose the new parent without expanding unrelated branches.
     if (edit && next !== forest) {
       if (!change(next)) return;
@@ -1227,7 +1230,7 @@ function Editor({ document: host, space, panel, setPanel, gantt, setGantt, queue
         </nav>}
         {movedId && findNode(outline, movedId) && <button className="goto" onClick={() => { setViewRootId(null); expandPath(outline, movedId); focus(movedId); setMovedId(null); }}>{t("Go to moved node")}</button>}
         {view && queue.unavailable.length > 0 && <p role="alert">{t('Could not read {names}', { names: queue.unavailable.join(', ') })}</p>}
-        {!shown.length && (view || forest.length > 0) && <p className="hidden-projects">{t(view === 'deadlines' ? 'No visible tasks have a deadline.' :
+        {!shown.length && (view || forest.length > 0) && <p className="hidden-projects">{t(view === 'deadlines' ? 'No unfinished tasks with deadlines to show.' :
           !forest.length ? 'Create a project in a workspace to see it here.' : 'All projects are hidden. Change Finished projects in Settings to show them.')}</p>}
         {shown.length > 0 && <div className="tree-scroll" ref={timeline.viewport}
           style={gantt ? { '--depth': depth(shown) } as CSSProperties : undefined}>

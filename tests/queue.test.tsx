@@ -542,6 +542,70 @@ it('shows the local period start at each resolution and advances across a quarte
   }
 });
 
+it('changes global scale on double-click only and anchors each step to the chosen period', () => {
+  saveForest(localStorage, [task('Plan')]);
+  render(<App />);
+  fireEvent.click(button('Gantt'));
+  const step = (side: 'upper' | 'lower', expected: string) => {
+    const period = document.querySelector<HTMLElement>(`.time-${side} .period:nth-child(3)`)!;
+    const scale = document.querySelector('.time-controls strong')!;
+    const before = scale.textContent;
+    fireEvent.click(period, { detail: 1 });
+    fireEvent.click(period, { detail: 2 });
+    expect(scale.textContent).toBe(before);
+    const date = period.dataset.date;
+    fireEvent.doubleClick(period);
+    expect(scale.textContent).toBe(expected);
+    if (expected !== before) expect(button('Jump to date').getAttribute('value')).toBe(date);
+  };
+  step('upper', 'Month / Week');
+  step('upper', 'Year / Month');
+  step('upper', 'Year / Month');
+  step('lower', 'Month / Week');
+  step('lower', 'Week / Day');
+  step('lower', 'Week / Day');
+  expect(document.querySelector('.time-expanded')).toBeNull();
+  expect(loadForest(localStorage)).toEqual([task('Plan')]);
+});
+
+it('distinguishes a local fold from a double-click on an expanded lower period', () => {
+  vi.stubGlobal('PointerEvent', MouseEvent);
+  vi.useFakeTimers();
+  try {
+    saveForest(localStorage, [task('Plan')]);
+    render(<App />);
+    fireEvent.click(button('Gantt'));
+    fireEvent.click(button('Coarser scale'));
+    const current = () => document.querySelector<HTMLElement>('.time-lower .today')!;
+    const hold = () => {
+      fireEvent.pointerDown(current(), { button: 0, isPrimary: true });
+      act(() => vi.advanceTimersByTime(500));
+      fireEvent.pointerUp(current());
+      fireEvent.click(current(), { detail: 1 });
+      expect(current().dataset.scale).toBe('Day');
+      expect(screen.getByText('Month / Week')).toBeTruthy();
+    };
+    const click = () => {
+      fireEvent.pointerDown(current(), { button: 0, isPrimary: true });
+      fireEvent.pointerUp(current());
+      fireEvent.click(current().lastElementChild!, { detail: 1 });
+    };
+    hold();
+    click();
+    act(() => vi.advanceTimersByTime(500));
+    expect(current().dataset.scale).toBe('Week');
+    hold();
+    click();
+    fireEvent.doubleClick(current());
+    act(() => vi.advanceTimersByTime(500));
+    expect(screen.getByText('Week / Day')).toBeTruthy();
+    expect(document.querySelector('.time-expanded')).toBeNull();
+  } finally {
+    cleanup();
+    vi.useRealTimers();
+  }
+});
+
 it('folds the immediate parent from any nested circle and leaves other expanded days open', () => {
   saveForest(localStorage, [task('Plan')]);
   render(<App />);

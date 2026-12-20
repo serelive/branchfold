@@ -860,15 +860,29 @@ button('Undo')
 assert stored()==saved_plan
 click('.time-lower [data-scale="Quarter hour"][title*="02:30"] .task-anchor')
 wait('document.querySelectorAll("[data-scale=Hour]").length===24')
-click('.time-lower [data-scale="Hour"][title*="03:00"] .task-anchor')
+click('.time-lower [data-scale="Hour"][title*="03:00"] span:last-child')
 wait('!document.querySelector(".time-expanded, [data-scale=Hour]")')
 assert stored()==saved_plan
-print('PASS: clicking quarter-hour and hour circles folds the immediate parent')
-js('document.querySelector(".time-upper .today").click()')
+print('PASS: clicking an expanded period circle or label folds the immediate parent')
+button('Today')
+click('.time-upper .today')
+assert js('return document.querySelector(".time-controls strong").textContent==="Week / Day"')
+time.sleep(.6)
+double_tab('.time-upper .today')
 wait('document.querySelector(".time-controls strong").textContent==="Month / Week"')
 assert not js('return document.querySelector(".time-expanded")')
-button('Finer scale')
+click('.time-lower .today')
+assert js('return document.querySelector(".time-controls strong").textContent==="Month / Week"')
+time.sleep(.6)
+pointer_actions([{'type':'pointerMove','origin':js('return document.querySelector(".time-lower .today")'),'x':0,'y':0},
+ {'type':'pointerDown','button':0},{'type':'pause','duration':620},{'type':'pointerUp','button':0}])
+wait('document.querySelector(".time-expanded") && document.querySelector(".time-lower .today").dataset.scale==="Day"')
+assert js('return document.querySelector(".time-controls strong").textContent==="Month / Week"')
+double_tab('.time-lower .today')
+wait('document.querySelector(".time-controls strong").textContent==="Week / Day"')
+assert not js('return document.querySelector(".time-expanded")')
 assert stored()==saved_plan
+print('PASS: single clicks keep scale and double-clicks zoom in opposite directions')
 button('Today')
 click('.gantt-trigger')
 assert js('return !document.querySelector(".gantt-track")')
@@ -959,8 +973,17 @@ for view in ('all','deadlines'):
  button('Undo')
  assert len(stored()[0]['children'])==2
 assert js('return document.querySelectorAll(".node[aria-label=Draft]").length')==2
+pointer_actions([{'type':'pointerMove','origin':js('return document.querySelector("[aria-label=Paper] .node-control")'),'x':0,'y':0},
+ {'type':'pointerDown','button':0},{'type':'pause','duration':600}])
+assert js('return document.querySelectorAll(".node.done").length')==4
+assert not stored()[0]['done']
+pointer_actions([{'type':'pointerUp','button':0}])
+wait('document.querySelectorAll(".node").length===1')
+assert stored()[0]['done']
+button('Undo')
+assert js('return document.querySelectorAll(".node[aria-label=Draft]").length')==2
 click('[aria-label="Draft"][aria-level="1"] .node-control')
-assert js('return document.querySelectorAll(".node.done[aria-label=Draft]").length')==2
+assert not js('return document.querySelector(".node[aria-label=Draft]")')
 assert stored()[0]['children'][0]['done']
 (ARTIFACTS/'workspace-views.png').write_bytes(base64.b64decode(req('/screenshot')))
 button('Switch to Research')

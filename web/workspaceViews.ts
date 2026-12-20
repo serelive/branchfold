@@ -1,5 +1,5 @@
 import { groupByDay, type QueueChanges, type QueueEntry, type QueueSource } from './queue';
-import { serializeForest, visibleNodes, type Forest, type TaskNode } from './tree';
+import { findNode, serializeForest, visibleNodes, type Forest, type TaskNode } from './tree';
 
 export type WorkspaceView = 'all' | 'deadlines';
 
@@ -35,13 +35,17 @@ export function workspaceView(sources: QueueSource[], view: WorkspaceView) {
   const taskId = (row: string): string => repeated ? JSON.parse(row)[1] : row;
   const rowId = (id: string, context: string): string =>
     repeated ? JSON.stringify([JSON.parse(context)[0], id]) : id;
-  function project(nodes: Forest): Forest {
+  function project(nodes: Forest, previewId?: string): Forest {
     if (!repeated) return nodes;
+    // Keep every copy under the pointer until the completion is committed.
+    const preview = previewId && findNode(nodes, previewId);
+    const checking = new Set(preview ? visibleNodes([preview], new Set()).map(node => node.id) : []);
     const days = groupByDay([{ forest: nodes }], 'deadlines');
     const ordered = [...days.keys()].sort().flatMap(day => days.get(day)!);
-    return ordered.map(({ node: root }) => {
+    return ordered.filter(({ node }) => !node.done).map(({ node: root }) => {
       const visit = (node: TaskNode): TaskNode => ({
-        ...node, id: JSON.stringify([root.id, node.id]), children: node.children.map(visit),
+        ...node, id: JSON.stringify([root.id, node.id]), done: checking.has(node.id),
+        children: node.children.filter(child => !child.done).map(visit),
       });
       return visit(root);
     });

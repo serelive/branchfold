@@ -24,7 +24,9 @@ The tabs follow the saved workspace order. Each reserves space for its larger, b
 
 The browser mounts one editor at a time. Switching saves selection, focus, nested folds, display choices and undo history in memory. Returning restores them if the stored tree still matches and resets the root folds. Reload clears this session state. Pending cuts and import previews end on switching. Failed task saves keep the editor open for export. An unreadable tree pauses editing in that workspace while the others remain accessible. VS Code continues to use one document per editor.
 
-The [All and Deadlines projections](../web/workspaceViews.ts) read the same source forests as the queue. All follows workspace and project order. Deadlines groups the filtered outline by explicit due date, earliest first. Roots within each day follow the deadline queue order. Children keep their outline order. A row key pairs the displayed root with the task so overlapping branches can fold and select independently.
+The [All and Deadlines projections](../web/workspaceViews.ts) read the same source forests as the queue. All follows workspace and project order. Deadlines groups unfinished tasks from the filtered outline by explicit due date, earliest first. Roots within each day follow the deadline queue order. Children keep their outline order. A row key pairs the displayed root with the task so overlapping branches can fold and select independently.
+
+Deadlines omits finished roots and children. A long press previews completion across all appearances until release. Committing hides the rows and preserves their dates in the queue. Keyboard moves use visible siblings to choose a destination, then update the source tree.
 
 Tree operations use the complete forests, including hidden branches and undated ancestors. The editor keeps the real roots in place, saves only changed forests and records one shared undo step. Temporary IDs distinguish identical imports. A move that would duplicate an ID in the destination gives the incoming task a fresh ID. Neither view adds a workspace or a metadata field.
 
@@ -102,7 +104,9 @@ A compact guide beside the tracks follows the visible tree’s levels and select
 
 The [time axis](../web/timeline.ts) builds two header levels from the current date window, global scale, expanded periods and combined ranges. Each lower segment has a fixed display width. Marker placement and drag conversion use the same segment boundaries. A local calendar day contains 96 quarter-hour slots, including on daylight-saving transitions. View changes leave the task history untouched.
 
-Each divider represents one time point shared by neighboring periods. A date-only start uses the opening boundary. An inclusive end or deadline uses the closing boundary. Explicit times retain their position within a compressed period. Holding a lower-header period for 450 ms expands it. Dragging before the hold completes still combines adjacent periods. Clicking a child circle folds its immediate parent and leaves other branches of the time axis open.
+Each divider represents one time point shared by neighboring periods. A date-only start uses the opening boundary. An inclusive end or deadline uses the closing boundary. Explicit times retain their position within a compressed period.
+
+Double-clicking an upper period changes both headers to the next coarser scale. Double-clicking a lower period changes both to the next finer scale. Both gestures anchor the timeline to the chosen period. Holding a lower period for 450 ms expands just that period. Clicking a child period folds its immediate parent. Dragging before the hold completes combines adjacent periods. Where a single click could fold or split a period and a double-click could change scale, the chart waits 300 ms before applying the single click.
 
 The full-height green bar and the highlighted lower header share the period containing the local time. The clock refreshes at quarter-hour boundaries and when the page becomes visible. Each brown bar spans the branch that owns the deadline. A focused subtree also renders the bars of ancestors above the focus. The optional descendant preview uses the filtered tree before folding and separates overlapping intervals into lanes. Both projections leave child metadata unchanged.
 
