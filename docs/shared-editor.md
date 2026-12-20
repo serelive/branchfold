@@ -73,11 +73,11 @@ Custom layouts add a one-based layer and zero-based row in `goalPosition` on pos
 
 ## Eisenhower Matrix
 
-The [Matrix panel](../web/Matrix.tsx) and the source tree share the editor, selection, drag targets and undo history. [Task contexts](../web/matrixTasks.ts) resolve the outermost classification, queue tags and earliest ancestor deadline on the source forest before filtering. This keeps inherited labels available when Deadlines promotes a child to a root.
+The [Matrix panel](../web/Matrix.tsx) groups rows from the current outline before folding. It reuses source row IDs for navigation. A title click opens the ancestor path and focuses the matching tree row. Panel handles toggle completion, and only roots can start a drag. The panel follows the active view’s completion filters and shows each task once even when Deadlines repeats a dated child.
 
-Each quadrant projects unfinished branches from the active view before folding. Repeated deadline rows appear once in a quadrant, under the highest visible unfinished ancestor in that branch. A separate row ID keeps folds local to each tree. Edits resolve to the source task and use the same workspace or document save path. Projection IDs stay in memory.
+[Task contexts](../web/matrixTasks.ts) resolve the outermost priority, tags and earliest ancestor deadline before filtering. Changing or clearing a branch priority removes older assignments beneath it. Inherited rows cannot override that choice. Reordering roots changes their Matrix ranks independently of source order. Changes use the existing workspace or document history.
 
-Dragging within a quadrant edits the outline. Dropping into a different quadrant sets both priority fields on the selected branch and removes older assignments beneath it. An inherited row cannot change or clear its classification. Dragging the owner back to the source tree clears the entire branch in one undo step. [Matrix tests](../tests/matrix.test.tsx) exercise inheritance, legacy data, duplicate IDs, deadline filtering and edits in both hosts.
+[Workspace views](../web/workspaceViews.ts) project a full quadrant from all browser workspaces or the open document. The navigator cycles between Deadlines and these four editable views. The full editor protects projected roots and edits the source subtrees. [Matrix tests](../tests/matrix.test.tsx) cover navigation, reordering, inheritance, legacy data and edits in both hosts.
 
 ## Time queue
 

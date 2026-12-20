@@ -10,8 +10,8 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent, type KeyboardE
 import { addNode, updateNode, toggleCompletion, toggleVisibility, isMarked, serializeForest, findNode, nodeLocation, nodePath, visibleNodes, deleteNode, moveNode, moveRelative, outlineMove, type OutlineMove, type Forest, type DropPosition } from './tree';
 import { applyWrites, nameKey, loadForest, saveForest, loadWorkspaces, workspaceKey, STORAGE_KEY, WORKSPACES_KEY, type Workspaces } from './storage';
 import { editWorkspaces, moveAcross, restoreMove, stepHistory, type HistoryEntry, type Session, type Snapshot } from './workspaceMoves';
-import WorkspaceSwitcher from './WorkspaceSwitcher';
-import { workspaceView, type WorkspaceView } from './workspaceViews';
+import WorkspaceSwitcher, { ViewButtons } from './WorkspaceSwitcher';
+import { quadrantView, workspaceView, type WorkspaceView } from './workspaceViews';
 import NodeControl from './NodeControl';
 import { deleteCell, expandToFirstUnchecked, completedBranches, entryFolds, filterOutline, type Visibility } from './outlineOperations';
 import { appendForest, decodeMarkdown, exportMarkdown } from './markdown';
@@ -24,7 +24,7 @@ import { GanttCurrent, GanttDeadlines, GanttHeader, GanttTrack, useTimeline } fr
 import { changePlan, dayOf, localTick } from './gantt';
 import GoalMap from './GoalMap';
 import Matrix from './Matrix';
-import { classify, earliestDeadline, matrixRows, quadrants, taskContexts, type Group } from './matrixTasks';
+import { classify, earliestDeadline, matrixRows, reorderRoots, quadrants, taskContexts, type Group } from './matrixTasks';
 import { browserExport, exportNodes, previewRestore, readBackupFile } from './backup';
 import type { Graph } from './goals';
 import TimeQueue, { useQueue, queueTarget, type QueueView } from './TimeQueue';
@@ -181,36 +181,21 @@ function Editor({ document: host, space, matrixOpen, setMatrixOpen, panel, setPa
     }
     catch { return { nodes: [] as Forest, error: true }; }
   });
-  const [documentDue, setDocumentDue] = useState(false);
-  const view = space?.view ?? (host && matrixOpen && documentDue ? 'deadlines' : null);
+  const [documentView, setDocumentView] = useState<WorkspaceView | null>(null);
+  const view = space?.view ?? documentView;
   const previous = view ? undefined : initial.resume?.current;
   const [localForest, setForest] = useState(initial.nodes);
   const kind = panel ?? 'schedule';
   const [revision, refreshQueue] = useState(0);
   const [goalsOpen, setGoalsOpen] = useState(false);
-  const [expanded, setExpanded] = useState<Group>();
-  const [matrixDrop, setMatrixDrop] = useState<Group | 'clear'>();
+  const [matrixDrop, setMatrixDrop] = useState<Group>();
   const queue = useQueue(!!view || !!panel || goalsOpen || gantt, localForest, space?.index, revision, kind);
   const combined = useMemo(() => view ? workspaceView(queue.sources, view) : null, [view, queue.sources]);
   const forest = combined?.forest ?? localForest;
   const contexts = useMemo(() => taskContexts(forest), [forest]);
-  // Imported JSON can supply arbitrary IDs. Reserve a disjoint row namespace.
-  const prefix = useMemo(() => {
-    let value = 'matrix:';
-    for (const id of contexts.keys()) while (id.startsWith(value)) value += ':';
-    return value;
-  }, [contexts]);
-  const mirror = (row?: string | null) => !!row?.startsWith(prefix);
-  const sourceId = (row: string) => combined ? combined.taskId(row) : row;
-  const taskId = (row: string) => mirror(row) ? row.slice(prefix.length) : sourceId(row);
-  const rowId = (id: string, context: string) => mirror(context) ? prefix + id : combined ? combined.rowId(id, context) : id;
-  const pane = (row?: string | null) => row && mirror(row) ? contexts.get(taskId(row))?.group : undefined;
-  function projectRows(tree: Forest) {
-    const left = combined ? combined.project(tree) : tree;
-    if (!matrixOpen) return left;
-    const rows = matrixRows(left, sourceId, prefix, taskContexts(tree));
-    return left.concat(...Object.values(rows));
-  }
+  const taskId = (row: string) => combined ? combined.taskId(row) : row;
+  const rowId = (id: string, context: string) => combined ? combined.rowId(id, context) : id;
+  const projectRows = (tree: Forest) => combined ? combined.project(tree) : tree;
   const [catalog, setCatalog] = useState(() => loadCatalog(initial.nodes, catalogKey));
   useEffect(() => {
     if (view || initial.error) return;
@@ -231,12 +216,11 @@ function Editor({ document: host, space, matrixOpen, setMatrixOpen, panel, setPa
   const [revealed, setRevealed] = useState<string | null>(null);
   const filtered = useMemo(() => filterOutline(forest, filters,
     revealed ? new Set(nodePath(forest, revealed).map(node => node.id)) : undefined), [forest, filters, revealed]);
-  const left = useMemo(() => combined ? combined.project(filtered) : filtered, [combined, filtered]);
-  const quadrantsByGroup = useMemo(() => matrixOpen ? matrixRows(left, sourceId, prefix, contexts) : null,
-    [matrixOpen, left, combined, prefix, contexts]);
-  const outline = useMemo(() => quadrantsByGroup ? left.concat(...Object.values(quadrantsByGroup)) : left, [left, quadrantsByGroup]);
-  const fixedRoot = (id: string) => (!!view || mirror(id)) && outline.some(node => node.id === id);
-  const [collapsed, setCollapsed] = useState(() => entryFolds(left, previous?.collapsed));
+  const outline = useMemo(() => combined ? combined.project(filtered) : filtered, [combined, filtered]);
+  const matrix = useMemo(() => matrixOpen ? matrixRows(outline, taskId, contexts) : null,
+    [matrixOpen, outline, combined, contexts]);
+  const fixedRoot = (id: string) => !!view && outline.some(node => node.id === id);
+  const [collapsed, setCollapsed] = useState(() => entryFolds(outline, previous?.collapsed));
   const [selectedId, setSelectedId] = useState<string | null>(() => previous ? previous.selectedId : defaultSelection(visibleNodes(outline, collapsed)));
   const [pendingCut, setPendingCut] = useState<{ token: string; text: string; ids: Set<string> } | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => previous?.selectedIds ?? new Set(selectedId ? [selectedId] : []));
@@ -289,14 +273,10 @@ function Editor({ document: host, space, matrixOpen, setMatrixOpen, panel, setPa
   const checking = new Set(preview && !preview.done ? flatten([preview]).map(node => node.id) : []);
   const scope = viewRootId ? findNode(outline, viewRootId) : undefined;
   const scopePath = scope ? nodePath(outline, scope.id) : [];
-  const shown = scope && !mirror(scope.id) ? [scope] : left;
-  const matrix = quadrantsByGroup && { ...quadrantsByGroup };
-  const scopedGroup = pane(scope?.id);
-  if (matrix && scope && scopedGroup) matrix[scopedGroup] = [scope];
-  const displayed = !matrix ? shown : expanded ? matrix[expanded] : shown.concat(...Object.values(matrix));
+  const shown = scope ? [scope] : outline;
   const timeline = useTimeline(now, gantt && !goalsOpen && !!shown.length);
-  const selectedPath = new Set(selectedId ? nodePath(displayed, selectedId).map(node => node.id) : []);
-  const visible = visibleNodes(displayed, collapsed);
+  const selectedPath = new Set(selectedId ? nodePath(shown, selectedId).map(node => node.id) : []);
+  const visible = visibleNodes(shown, collapsed);
   const dragged = draggedId ? findNode(forest, taskId(draggedId)) : undefined;
   const deletion = pendingDelete ? findNode(forest, taskId(pendingDelete)) : undefined;
   const selectedTasks = new Set([...selectedIds].map(taskId));
@@ -306,7 +286,7 @@ function Editor({ document: host, space, matrixOpen, setMatrixOpen, panel, setPa
     if (viewRootId && !scope) setViewRootId(null);
     const ids = new Set(visible.map(node => node.id));
     if (selectedId && !ids.has(selectedId)) {
-      const parent = nodePath(view || mirror(selectedId) ? outline : forest, selectedId).reverse().find(node => ids.has(node.id));
+      const parent = nodePath(view ? outline : forest, selectedId).reverse().find(node => ids.has(node.id));
       const next = parent?.id ?? defaultSelection(visible);
       setSelectedId(next); setSelectedIds(new Set(next ? [next] : []));
       setSelectionAnchor(next); setEditingId(null);
@@ -315,7 +295,7 @@ function Editor({ document: host, space, matrixOpen, setMatrixOpen, panel, setPa
       setSelectedIds(new Set([...selectedIds].filter(id => ids.has(id))));
       if (selectionAnchor && !ids.has(selectionAnchor)) setSelectionAnchor(selectedId);
     }
-  }, [outline, collapsed, viewRootId, selectedId, selectedIds, expanded]);
+  }, [outline, collapsed, viewRootId, selectedId, selectedIds]);
 
   useEffect(() => {
     if (!transfer?.destination) return;
@@ -388,9 +368,8 @@ function Editor({ document: host, space, matrixOpen, setMatrixOpen, panel, setPa
       viewRootId: null, collapsed: new Set(), selectedId: null, selectedIds: new Set(), selectionAnchor: null,
       ...initial.resume?.current, forest: localForest,
     };
-    if (matrixOpen) return {
-      forest: localForest, viewRootId: view || mirror(viewRootId) ? null : viewRootId,
-      collapsed: view ? new Set() : new Set([...collapsed].filter(id => !mirror(id))),
+    if (view) return {
+      forest: localForest, viewRootId: null, collapsed: new Set(),
       selectedId: selectedId && taskId(selectedId), selectedIds: selectedTasks,
       selectionAnchor: selectionAnchor && taskId(selectionAnchor),
     };
@@ -482,7 +461,7 @@ function Editor({ document: host, space, matrixOpen, setMatrixOpen, panel, setPa
     setFocusRequest({ id: state.selectedId ?? '', edit: false });
   }
   function moveToWorkspace(id: string, destination: string) {
-    if (view || mirror(id) || !space || destination === spaceId) return;
+    if (view || !space || destination === spaceId) return;
     try {
       if (saveError) throw new Error();
       const ids = selectedIds.has(id) ? selectedIds : new Set([id]);
@@ -567,7 +546,7 @@ function Editor({ document: host, space, matrixOpen, setMatrixOpen, panel, setPa
     setCollapsed(expanded);
   }
   function create(parentId: string | null, afterId?: string, first = false) {
-    if (!parentId && (view || mirror(afterId) || expanded)) return;
+    if (view && !parentId) return;
     const id = crypto.randomUUID();
     const parent = parentId && taskId(parentId);
     let next = addNode(forest, parent, id);
@@ -585,7 +564,7 @@ function Editor({ document: host, space, matrixOpen, setMatrixOpen, panel, setPa
   function applyMove(next: Forest, id: string, edit = false) {
     if (!change(next)) return;
     const rows = projectRows(next);
-    const nextScope = viewRootId && pane(viewRootId) === pane(id) ? findNode(rows, viewRootId) : undefined;
+    const nextScope = viewRootId ? findNode(rows, viewRootId) : undefined;
     const inView = visibleNodes(nextScope ? [nextScope] : rows, collapsed).some(n => n.id === id);
     if (inView) { focus(id, edit); setMovedId(null); }
     else {
@@ -599,21 +578,20 @@ function Editor({ document: host, space, matrixOpen, setMatrixOpen, panel, setPa
     const parent = nodeLocation(outline, id)?.parentId;
     if (fixedRoot(id) || (direction === 'outdent' && parent && fixedRoot(parent))) return;
     // A hidden completed sibling must not become an indent or reorder target.
-    const next = outlineMove(forest, id, direction, mirror(id) ? outline : left, taskId);
+    const next = outlineMove(forest, id, direction, outline, taskId);
     // Indenting while editing should expose the new parent without expanding unrelated branches.
     if (edit && next !== forest) {
       if (!change(next)) return;
       const rows = projectRows(next);
       expandPath(rows, id);
-      if (viewRootId && pane(viewRootId) === pane(id) && !findNode(findNode(rows, viewRootId)?.children ?? [], id) && id !== viewRootId) {
+      if (viewRootId && !findNode(findNode(rows, viewRootId)?.children ?? [], id) && id !== viewRootId) {
         setEditingId(null); setMovedId(id); focus(viewRootId);
       } else focus(id, true);
     } else applyMove(next, id, edit);
   }
   function zoom(id: string | null) {
     setViewRootId(id); setEditingId(null);
-    const group = expanded ?? pane(viewRootId);
-    const target = id ?? (group ? quadrantsByGroup?.[group][0]?.id : left[0]?.id);
+    const target = id ?? outline[0]?.id;
     if (target) focus(target);
   }
   function toggleFold(id: string, close: boolean) {
@@ -627,8 +605,8 @@ function Editor({ document: host, space, matrixOpen, setMatrixOpen, panel, setPa
   }
   function remove(id: string, preferPrevious = false, keepChildren = false) {
     if (fixedRoot(id) || !findNode(outline, id)) return;
-    const path = nodePath(view || mirror(id) ? outline : forest, id);
-    const location = nodeLocation(view || mirror(id) ? outline : forest, id)!;
+    const path = nodePath(view ? outline : forest, id);
+    const location = nodeLocation(view ? outline : forest, id)!;
     const next = keepChildren ? deleteCell(forest, taskId(id)) : deleteNode(forest, taskId(id));
     const previous = location.siblings[location.index - 1]?.id;
     const following = (keepChildren ? location.siblings[location.index].children[0]?.id : undefined) ?? location.siblings[location.index + 1]?.id;
@@ -714,7 +692,7 @@ function Editor({ document: host, space, matrixOpen, setMatrixOpen, panel, setPa
   }
   function clipboard(event: ClipboardEvent, operation: 'copy' | 'cut' | 'paste') {
     const origin = event.target as HTMLElement | null;
-    if (document.activeElement?.closest('.space-switcher')) return;
+    if (document.activeElement?.closest('.space-switcher, .matrix')) return;
     const target = editor.current?.contains(origin) || origin?.closest('.toolbar') ? origin : document.activeElement;
     if (!target || !event.clipboardData || initial.error || composing.current || pointer.current || annotation || pendingDelete || restorePreview || pendingImport !== null ||
         !inEditor(target)) return;
@@ -723,7 +701,7 @@ function Editor({ document: host, space, matrixOpen, setMatrixOpen, panel, setPa
     event.preventDefault();
     try {
       if (operation === 'paste') {
-        if (id ? fixedRoot(id) : view || expanded) return;
+        if (view && (!id || fixedRoot(id))) return;
         const incoming = readClipboardTree(event.clipboardData.getData(TREE_CLIPBOARD_TYPE), event.clipboardData.getData('text/plain'));
         const cutToken = event.clipboardData.getData(CUT_CLIPBOARD_TYPE);
         // Some browsers expose only plain text on paste. Match our exact pending
@@ -774,9 +752,6 @@ function Editor({ document: host, space, matrixOpen, setMatrixOpen, panel, setPa
     }
     if (pendingCut && event.key === 'Escape' && !composing.current) { event.preventDefault(); setPendingCut(null); setNotice('Cut cancelled.'); return; }
     if (initial.error || composing.current || event.nativeEvent.isComposing || event.keyCode === 229) return;
-    if (expanded && !viewRootId && !editingId && !annotation && event.key === 'Escape') {
-      event.preventDefault(); setExpanded(undefined); return;
-    }
     if (fullPage && event.key === 'Escape') {
       event.preventDefault(); setFullPage(false); return;
     }
@@ -851,7 +826,7 @@ function Editor({ document: host, space, matrixOpen, setMatrixOpen, panel, setPa
     const index = visible.findIndex(n => n.id === id);
     switch (event.key) {
       case 'ArrowUp': case 'ArrowDown': {
-        event.preventDefault(); const next = visible[index + (event.key === 'ArrowUp' ? -1 : 1)]; if (next && pane(next.id) === pane(id)) focus(next.id); break;
+        event.preventDefault(); const next = visible[index + (event.key === 'ArrowUp' ? -1 : 1)]; if (next) focus(next.id); break;
       }
       case 'ArrowLeft': {
         event.preventDefault();
@@ -866,7 +841,7 @@ function Editor({ document: host, space, matrixOpen, setMatrixOpen, panel, setPa
         break;
       case 'Enter': case 'F2': event.preventDefault(); focus(id, true); break;
       case 'm': case 'M': {
-        if (view || mirror(id) || !space || space.index.spaces.length < 2) return;
+        if (view || !space || space.index.spaces.length < 2) return;
         event.preventDefault();
         event.currentTarget.querySelector<HTMLButtonElement>('.space-tabs [data-space-id]')?.focus();
         break;
@@ -916,21 +891,23 @@ function Editor({ document: host, space, matrixOpen, setMatrixOpen, panel, setPa
   const selected = matrixOpen && selectedId ? findNode(forest, taskId(selectedId)) : undefined;
   const priority = selected ? contexts.get(selected.id) : undefined;
   const inherited = !!priority?.owner && priority.owner !== selected?.id;
-  const available = !!selected && !selected.done && !inherited;
+  const available = !!selected && (!selected.done || !!priority?.group) && !inherited;
   function place(row: string, group?: Group) {
     const id = taskId(row);
     const context = contexts.get(id);
     if (context?.owner && context.owner !== id) { setNotice('Inherited from an ancestor'); return; }
-    if (!change(classify(forest, id, group))) return;
-    if (group) {
-      const next = new Set(collapsed);
-      next.delete(prefix + id);
-      setCollapsed(next);
-      focus(prefix + id);
-    } else if (!expanded) {
-      const source = flatten(left).find(node => sourceId(node.id) === id);
-      if (source) { expandPath(left, source.id); focus(source.id); }
-    }
+    if (change(classify(forest, id, group))) revealRow(row);
+  }
+  function revealRow(row: string) {
+    if (scope && !findNode([scope], row)) setViewRootId(null);
+    expandPath(outline, row);
+    focus(row);
+  }
+  function moveMatrixRoot(row: string, group?: Group, slot?: number) {
+    if (matrix && group && slot !== undefined) {
+      const roots = matrix[group].map(node => taskId(node.id));
+      change(reorderRoots(forest, roots, taskId(row), slot));
+    } else place(row, group);
   }
   function previewDrop(x: number, y: number) {
     const hit = document.elementFromPoint(x, y);
@@ -940,19 +917,16 @@ function Editor({ document: host, space, matrixOpen, setMatrixOpen, panel, setPa
     const action = hit?.closest<HTMLElement>('[data-task-drop]')?.dataset.taskDrop;
     setAction(action);
     const originId = pointer.current?.id;
-    const group = hit?.closest<HTMLElement>('[data-quadrant]')?.dataset.quadrant as Group | undefined;
-    const from = pane(originId);
-    const assignment: Group | 'clear' | undefined = group && group !== from ? group :
-      from && hit?.closest('.matrix-source') && !hit.closest('.space-strip') ? 'clear' : undefined;
+    const assignment = hit?.closest<HTMLElement>('[data-quadrant]')?.dataset.quadrant as Group | undefined;
     setMatrixDrop(assignment);
-    const destination = from ? undefined : hit?.closest<HTMLElement>('[data-space-id]')?.dataset.spaceId;
+    const destination = hit?.closest<HTMLElement>('[data-space-id]')?.dataset.spaceId;
     setDropSpace(destination && destination !== spaceId ? destination : null);
     const tail = hit?.closest<HTMLElement>('[data-tail-id]');
     const row = hit?.closest<HTMLElement>('[data-row-id]');
     const id = tail?.dataset.tailId ?? row?.dataset.rowId;
     const source = originId ? findNode(forest, taskId(originId)) : undefined;
     let next: Drop | null = null;
-    if (id && !assignment && from === group && source && originId && !fixedRoot(originId) && !findNode([source], taskId(id))) {
+    if (id && !assignment && source && originId && !fixedRoot(originId) && !findNode([source], taskId(id))) {
       const rect = row?.getBoundingClientRect();
       const ratio = rect ? (y - rect.top) / rect.height : 1;
       next = { id, position: tail ? 'after' : ratio < .25 ? 'before' : ratio > .75 ? 'after' : 'inside' };
@@ -998,7 +972,7 @@ function Editor({ document: host, space, matrixOpen, setMatrixOpen, panel, setPa
       const { destination, target: date, action, assignment } = previewDrop(event.clientX, event.clientY);
       const target = dropRef.current;
       if (action) dropAction(current.id, action, event.currentTarget as HTMLElement);
-      else if (assignment) place(current.id, assignment === 'clear' ? undefined : assignment);
+      else if (assignment) place(current.id, assignment);
       else if (date) arrangeQueue(date, current.entry);
       else if (destination) moveToWorkspace(current.id, destination);
       else if (!current.entry && target) {
@@ -1010,7 +984,6 @@ function Editor({ document: host, space, matrixOpen, setMatrixOpen, panel, setPa
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   }
   function selectMultiple(id: string, range: boolean) {
-    if (pane(id) !== pane(selectedId)) { focus(id); return; }
     const next = range ? selectionRange(visible, selectionAnchor ?? selectedId, id) : new Set(selectedIds);
     if (!range) { if (next.has(id)) next.delete(id); else next.add(id); }
     const primary = next.has(id) ? id : visible.find(node => next.has(node.id))?.id ?? null;
@@ -1037,12 +1010,12 @@ function Editor({ document: host, space, matrixOpen, setMatrixOpen, panel, setPa
       const ownHint = deadline && t('Due {day}', { day: deadline });
       const deadlineHint = ownHint && ancestorHint ? ownHint + ' · ' + ancestorHint : ownHint || ancestorHint;
       const label = node.title || t("untitled task");
-      const tags = view === 'deadlines' || mirror(node.id) ? context?.tags ?? [] : [queueTag(node)].filter(Boolean);
-      const priority = showPriorities && context?.group ? quadrants[context.group] : undefined;
+      const tags = view === 'deadlines' || quadrantView(view) ? context?.tags ?? [] : [queueTag(node)].filter(Boolean);
+      const priority = showPriorities && !quadrantView(view) && context?.group ? quadrants[context.group] : undefined;
       const tools = taskTools(node);
       const entry = combined?.entries.get(id);
       const done = preview && preview.id === id ? !preview.done : checking.has(id) || node.done;
-      const project = level === 1 && ((!view && !scope && !mirror(node.id)) || forest.some(root => root.id === id));
+      const project = level === 1 && ((!view && !scope) || forest.some(root => root.id === id));
       const marked = isMarked(node, project);
       const closed = collapsed.has(node.id);
       const dropClass = drop?.id === node.id ? `drop-${drop.position}` : '';
@@ -1125,30 +1098,35 @@ function Editor({ document: host, space, matrixOpen, setMatrixOpen, panel, setPa
     setFocusRequest({ id: selectedId ?? '', edit: false });
   }
   function revealFromPage(id: string, workspace?: string) {
-    setGoalsOpen(false); setMatrixOpen(false); setExpanded(undefined); switchDocument(false);
+    setGoalsOpen(false); setMatrixOpen(false);
+    if (host) switchDocument('all');
     revealTask(id, workspace);
   }
-  function switchDocument(due: boolean) {
-    if (documentDue === due) return;
-    setDocumentDue(due); setAnnotation(null); setEditingId(null); setViewRootId(null);
+  function switchDocument(next: WorkspaceView) {
+    const target = next === 'all' ? null : next;
+    if (documentView === target) return;
+    setDocumentView(target); setAnnotation(null); setEditingId(null); setViewRootId(null);
     setSelectedId(null); setSelectedIds(new Set()); setSelectionAnchor(null);
     setPendingDelete(null); setMovedId(null); setPendingCut(null);
   }
   function toggleMatrix(enabled: boolean) {
-    setMatrixOpen(enabled); setExpanded(undefined); switchDocument(false);
+    setMatrixOpen(enabled);
     if (enabled) { setPanel(null); setGantt(false); }
-    if (matrixOpen && !documentDue && mirror(selectedId) && selectedId) {
-      const source = flatten(left).find(node => sourceId(node.id) === taskId(selectedId));
-      if (source) { expandPath(left, source.id); focus(source.id); }
-    }
     if (matrixOpen || enabled) { setAnnotation(null); setEditingId(null); }
   }
+  function expandQuadrant(group: Group) {
+    if (initial.error || saveError) return;
+    toggleMatrix(false);
+    if (space) space.switchView(group, session());
+    else switchDocument(group);
+  }
   const showTree = !goalsOpen && !fullPage;
-  const switcher = space && showTree && <WorkspaceSwitcher index={space.index} tabScroll={space.tabScroll} lastClick={space.lastClick}
+  const switcher = showTree && (space ? <WorkspaceSwitcher index={space.index} tabScroll={space.tabScroll} lastClick={space.lastClick}
       view={space.view} onView={next => { if (!initial.error && !saveError) space.switchView(next, session()); }}
-      canDelete={!initial.error && !saveError} onUpdate={switchSpace} receiving={!view && !!draggedId && !mirror(draggedId)} dropSpace={dropSpace}
+      canDelete={!initial.error && !saveError} onUpdate={switchSpace} receiving={!view && !!draggedId} dropSpace={dropSpace}
       onMove={id => { if (selectedId) moveToWorkspace(selectedId, id); }}
-      onEscape={() => setFocusRequest({ id: selectedId ?? '', edit: false })} />;
+      onEscape={() => setFocusRequest({ id: selectedId ?? '', edit: false })} /> :
+      (matrixOpen || view) && <ViewButtons document view={view} onView={switchDocument} />);
   return <main className={`outline-editor${goalsOpen ? ' with-map' : matrixOpen ? ' with-matrix' : gantt ? ' with-gantt' : fullPage ? ' queue-page' : panel ? ' with-queue' : ''}`} onKeyDown={keyboard}>
     <header>
       <h1 className="brand"><EditorIcon name="branch" />{t("Branchfold")}</h1>
@@ -1320,20 +1298,17 @@ function Editor({ document: host, space, matrixOpen, setMatrixOpen, panel, setPa
         </nav>}
         {movedId && findNode(outline, movedId) && <button className="goto" onClick={() => { setViewRootId(null); expandPath(outline, movedId); focus(movedId); setMovedId(null); }}>{t("Go to moved node")}</button>}
         {view && queue.unavailable.length > 0 && <p role="alert">{t('Could not read {names}', { names: queue.unavailable.join(', ') })}</p>}
-        <div className={matrixOpen ? 'matrix-layout' : undefined} data-expanded={expanded}>
-        {!expanded && <div className={matrixOpen ? 'matrix-source' : undefined} data-clearing={matrixDrop === 'clear' && !inherited || undefined}>
-        {matrixOpen && (switcher || <div className="space-views">
-          <button aria-current={!documentDue || undefined} onClick={() => switchDocument(false)}>{t('Document')}</button>
-          <button aria-current={documentDue || undefined} onClick={() => switchDocument(true)}>{t('Deadlines')}</button>
-        </div>)}
-        {!shown.length && (view || forest.length > 0) && <p className="hidden-projects">{t(view === 'deadlines' ? 'No unfinished tasks with deadlines to show.' :
+        <div className={matrixOpen ? 'matrix-layout' : undefined}>
+        <div className={matrixOpen ? 'matrix-source' : undefined}>
+        {matrixOpen && switcher}
+        {!shown.length && (view || forest.length > 0) && <p className="hidden-projects">{t(quadrantView(view) ? 'No tasks in this quadrant' : view === 'deadlines' ? 'No unfinished tasks with deadlines to show.' :
           !forest.length ? 'Create a project in a workspace to see it here.' : 'All projects are hidden. Change Finished projects in Settings to show them.')}</p>}
         {shown.length > 0 && <div className="tree-scroll" ref={timeline.viewport}
           style={gantt ? { '--depth': depth(shown) } as CSSProperties : undefined}>
           {gantt && <GanttHeader view={timeline} />}
           {renderNodes(shown)}
         </div>}
-        {!scopedGroup && (!view || scope) && <div className={forest.length ? 'add-task' : 'empty'}>
+        {(!view || scope) && <div className={forest.length ? 'add-task' : 'empty'}>
           {!forest.length && <>
             <svg className="empty-tree" viewBox="0 0 116 86" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M21 22v39q0 6 6 6h14M21 42h20" />
@@ -1347,17 +1322,18 @@ function Editor({ document: host, space, matrixOpen, setMatrixOpen, panel, setPa
           <button className="primary" onClick={() => create(scope?.id ?? null)}>{scope ? t("+ Add task in this subtree") : t("+ Add root task")}</button>
           {!forest.length && <button onClick={() => markdownInput.current?.click()}>{t("Import from Markdown")}</button>}
         </div>}
-        </div>}
-        {matrix && <Matrix rows={matrix} expanded={expanded} current={priority?.group} inherited={inherited}
-          available={available} over={matrixDrop}
+        </div>
+        {matrix && <Matrix rows={matrix} current={priority?.group} inherited={inherited}
+          available={available} over={matrixDrop} onExpand={expandQuadrant}
           onPlace={group => { if (selectedId) place(selectedId, group); }}
-          onExpand={group => {
-            setExpanded(group);
-            if (group && scope && scopedGroup !== group) setViewRootId(null);
-            const target = group && (pane(selectedId) === group ? selectedId : matrix[group][0]?.id);
-            if (target) focus(target);
-          }}
-          render={renderNodes} />}
+          onMove={moveMatrixRoot} onReveal={revealRow}
+          onToggle={row => change(toggleCompletion(forest, taskId(row)))}
+          context={row => {
+            const id = taskId(row);
+            const info = contexts.get(id)!;
+            return { tags: info.tags, workspace: combined?.entries.get(id)?.source.name,
+              inherited: info.owner !== id, selected: selectedTasks.has(id) };
+          }} />}
         </div>
         {dragged && <DragActions node={dragged} fixed={!!draggedId && fixedRoot(draggedId)} project={forest.includes(dragged)} options={toolOptions} target={action}
           above={(pointer.current?.startY ?? 0) > innerHeight - 185}
@@ -1365,7 +1341,7 @@ function Editor({ document: host, space, matrixOpen, setMatrixOpen, panel, setPa
             action === 'pdf' ? t('PDF includes folded and hidden tasks.') :
             action === 'cell' && dragged.children.length ? t('Keep children in place') :
             action === 'subtree' ? t('Remove {count} tasks', { count: flatten([dragged]).length }) :
-            matrixDrop ? inherited ? t('Inherited from an ancestor') : matrixDrop === 'clear' ? t('Clear priority') :
+            matrixDrop ? inherited ? t('Inherited from an ancestor') :
               t('Assign to {name}', { name: t(quadrants[matrixDrop][0]) }) :
             queueDrop ? t(panel === 'deadlines' ? 'Set deadline for {day}' : 'Schedule on {day}', { day: queueDrop.day }) : dropSpace ? movePrompt :
             drop ? t('Drop {position} {title}', { position: t(drop.position), title: findNode(outline, drop.id)?.title || t('untitled task') }) :

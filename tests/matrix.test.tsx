@@ -44,9 +44,9 @@ it('clears nested choices including legacy fields and completed children', () =>
 
 it('keeps independently reopened children in their inherited quadrant', () => {
   const finished = toggleCompletion(classify([task('Root', task('Child'))], 'Root', 'do'), 'Root');
-  const rows = (nodes: TaskNode[]) => matrixRows(nodes, id => id, 'm:', taskContexts(nodes)).do;
-  expect(rows(finished)).toEqual([]);
-  expect(rows(toggleCompletion(finished, 'Child'))).toMatchObject([{ id: 'm:Child' }]);
+  const rows = (nodes: TaskNode[]) => matrixRows(nodes, id => id, taskContexts(nodes)).do;
+  expect(rows(finished)).toEqual(finished);
+  expect(rows(toggleCompletion(finished, 'Child'))).toMatchObject([{ id: 'Root', children: [{ id: 'Child', done: false }] }]);
 });
 
 function open() {
@@ -66,15 +66,15 @@ it('filters with the left tree and keeps the original owner when a deadline hide
   await user.click(button('Matrix'));
   await user.click(screen.getByRole('treeitem', { name: 'Project' }));
   await user.click(button(/^Delegate/));
-  expect(quadrant('Delegate').getAllByRole('treeitem')).toHaveLength(2);
+  expect(quadrant('Delegate').getAllByRole('button', { name: /^Node control/ })).toHaveLength(2);
   expect(screen.queryByDisplayValue('Dinner')).toBeNull();
   await user.click(button('All workspace view'));
-  expect(quadrant('Do first').getByDisplayValue('Dinner')).toBeTruthy();
+  expect(quadrant('Do first').getByText('Dinner')).toBeTruthy();
   await user.click(button('Deadlines workspace view'));
   expect(screen.queryByDisplayValue('Dinner')).toBeNull();
-  expect(quadrant('Delegate').getAllByRole('treeitem')).toHaveLength(1);
+  expect(quadrant('Delegate').getAllByRole('button', { name: /^Node control/ })).toHaveLength(1);
   expect(screen.getAllByText('#Grant')).toHaveLength(2);
-  await user.click(quadrant('Delegate').getByRole('treeitem'));
+  await user.click(quadrant('Delegate').getByText('Review'));
   expect(button(/^Do first/).hasAttribute('disabled')).toBe(true);
   expect(button('Clear priority').hasAttribute('disabled')).toBe(true);
   expect(loadForest(localStorage, 'other')[0].metadata).toEqual({ matrix: 'do' });
@@ -89,19 +89,29 @@ it('edits the original task in an expanded quadrant and supports undo, redo and 
   await user.keyboard('{Enter}');
   expect(loadForest(localStorage)[0].children[0].metadata).toEqual({ ...fields, important: true, urgent: false });
   await user.click(button('Expand Schedule'));
+  expect(document.querySelectorAll('.space-views button')).toHaveLength(2);
+  expect(button('Schedule').getAttribute('aria-current')).toBe('true');
+  await user.click(screen.getByRole('treeitem', { name: 'Review' }));
   await user.keyboard('cDetail{Escape}');
-  expect(screen.getAllByText('Important')).toHaveLength(2);
+  expect(screen.queryByText('Important')).toBeNull();
   expect(loadForest(localStorage)[0].children[0].children[0].title).toBe('Detail');
   await user.click(button('Undo'));
   expect(loadForest(localStorage)[0].children[0].children[0].title).toBe('');
   await user.click(button('Redo'));
-  await user.click(button('Show four quadrants'));
-  expect(screen.getAllByDisplayValue('Detail')).toHaveLength(2);
+  await user.click(button('Schedule'));
+  await user.click(button('Delegate'));
+  await user.click(button('Set aside'));
+  await user.click(button('Deadlines workspace view'));
+  await user.click(button('Do first'));
+  expect(screen.getByDisplayValue('Detail')).toBeTruthy();
+  await user.click(button('Switch to Work'));
+  await user.click(button('Matrix'));
+  expect(screen.getAllByText('Important')).toHaveLength(2);
   await user.click(button('Settings'));
   await user.click(button('Priority labels'));
   await user.click(button('Close settings'));
   expect(screen.queryByText('Important')).toBeNull();
-  await user.click(quadrant('Schedule').getByRole('treeitem', { name: 'Review' }));
+  await user.click(quadrant('Schedule').getByText('Review'));
   await user.click(button('Clear priority'));
   expect(loadForest(localStorage)[0].children[0].metadata).toEqual(fields);
 });
@@ -119,7 +129,7 @@ it('edits the correct legacy entry when two workspaces share a task ID', async (
   const user = open();
   await user.click(button('Matrix'));
   await user.click(button('All workspace view'));
-  await user.click(quadrant('Do first').getByRole('treeitem', { name: 'Dinner' }));
+  await user.click(quadrant('Do first').getByText('Dinner'));
   await user.keyboard('{Enter}{End} plans{Escape}');
   expect(loadForest(localStorage, 'other')[0].title).toBe('Dinner plans');
   await user.click(button(/^Schedule/));
@@ -138,17 +148,51 @@ it('deduplicates nested deadline appearances in the document matrix and edits th
     onExport: () => {}, onSave: () => {}, status: '', toolbar: null }} />);
   await user.click(button('Matrix'));
   await user.click(within(screen.getByRole('region', { name: 'Task tree' })).getByRole('button', { name: 'Deadlines' }));
-  expect(screen.getAllByDisplayValue('Child')).toHaveLength(3);
-  const item = quadrant('Do first').getByRole('treeitem', { name: 'Child' });
-  expect(item.getAttribute('aria-level')).toBe('2');
+  expect(screen.getAllByDisplayValue('Child')).toHaveLength(2);
+  const item = quadrant('Do first').getByText('Child');
   await user.click(item);
   await user.keyboard(' ');
   expect(screen.queryByDisplayValue('Child')).toBeNull();
   expect(saved[0].children[0].done).toBe(true);
   await user.click(button('Undo'));
-  expect(screen.getAllByDisplayValue('Child')).toHaveLength(3);
+  expect(screen.getAllByDisplayValue('Child')).toHaveLength(2);
   await user.click(button('Document'));
   await user.click(button('Matrix'));
   expect(screen.getAllByDisplayValue('Child')).toHaveLength(1);
   expect(saved[0].children).toEqual([child]);
+});
+
+it('reveals a folded source row and toggles completion without an inline panel editor', async () => {
+  const user = open();
+  await user.click(button('Matrix'));
+  await user.click(screen.getByRole('treeitem', { name: 'Project' }));
+  await user.click(button(/^Schedule/));
+  const panel = quadrant('Schedule');
+  expect(panel.queryByRole('textbox')).toBeNull();
+  expect(panel.queryByText('Important')).toBeNull();
+  await user.keyboard('{ArrowLeft}');
+  expect(screen.queryByDisplayValue('Review')).toBeNull();
+  await user.click(panel.getByText('Review'));
+  expect(document.activeElement).toBe(screen.getByRole('treeitem', { name: 'Review' }));
+  const control = panel.getByRole('button', { name: 'Node control Review' });
+  control.setPointerCapture = () => {}; // jsdom lacks pointer capture. Firefox covers the drag gesture.
+  await user.click(control);
+  expect(loadForest(localStorage)[0].children[0].done).toBe(true);
+  await user.click(control);
+  expect(loadForest(localStorage)[0].children[0].done).toBe(false);
+});
+
+it('orders only quadrant roots and retains that order when expanded', async () => {
+  const user = userEvent.setup();
+  const forest = [task('First'), task('Second')].map(node => ({ ...node, metadata: { urgent: true, important: true } }));
+  saveForest(localStorage, forest);
+  render(<App />);
+  await user.click(button('Matrix'));
+  quadrant('Do first').getByRole('button', { name: 'Node control Second' }).focus();
+  await user.keyboard('{Control>}{ArrowUp}{/Control}');
+  expect(loadForest(localStorage).map(node => node.id)).toEqual(['First', 'Second']);
+  await user.click(button('Expand Do first'));
+  expect(screen.getAllByRole('treeitem').map(row => row.ariaLabel)).toEqual(['Second', 'First']);
+  await user.click(button('Undo'));
+  expect(loadForest(localStorage)).toEqual(forest);
 });

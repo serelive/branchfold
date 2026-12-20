@@ -96,7 +96,7 @@ export default function NodeControl({ className = 'drag-handle node-control', la
   </button>;
 }
 
-function TaskAnchor({ hasChildren, expanded, displayDone, expansionMarker, instantMarker }:
+export function TaskAnchor({ hasChildren, expanded, displayDone, expansionMarker, instantMarker }:
   Pick<Props, 'hasChildren' | 'expanded' | 'displayDone' | 'expansionMarker' | 'instantMarker'>) {
   return (
     <span className={`task-anchor ${hasChildren ? 'parent' : ''} ${!expanded ? 'folded' : ''} ${(displayDone) ? 'checked' : ''}`} aria-hidden="true">

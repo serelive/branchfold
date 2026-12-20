@@ -39,6 +39,7 @@ An ordinary task needs only `- [ ] Title` or `- [x] Title`. Branchfold writes tw
 | --- | --- |
 | `tool` or `tools` | One label as a string or several as an array of strings. Use one form per task. |
 | `urgent`, `important` | Two booleans on the task that sets the branch priority. Both `false` means **Set aside**. Omit both for an unassigned or inheriting task. |
+| `matrixOrder` | Optional numeric position among quadrant roots, lowest first. Missing ranks count as zero. Ties follow the source view. Reordering leaves the checklist in place. |
 | `queueTag` | A label shown in the queue on this task and its descendants. Only the task that defines it stores the label. |
 | `queueDate` | Local calendar date in `YYYY-MM-DD` form. Each dated task has its own queue entry. |
 | `queueTime` | Optional local start time on `queueDate`, in 24-hour `HH:mm` form. |

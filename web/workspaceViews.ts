@@ -1,7 +1,12 @@
 import { groupByDay, type QueueChanges, type QueueEntry, type QueueSource } from './queue';
 import { serializeForest, visibleNodes, type Forest, type TaskNode } from './tree';
+import { groups, matrixRows, taskContexts, type Group } from './matrixTasks';
 
-export type WorkspaceView = 'all' | 'deadlines';
+export type WorkspaceView = 'all' | 'deadlines' | Group;
+export const alternateViews = ['deadlines', ...groups] as const;
+export function quadrantView(view?: WorkspaceView | null): view is Group {
+  return !!view && view !== 'all' && view !== 'deadlines';
+}
 
 // Operations run on one complete forest. Imported workspaces may reuse IDs,
 // so disambiguate collisions in memory and restore native IDs before saving.
@@ -36,6 +41,7 @@ export function workspaceView(sources: QueueSource[], view: WorkspaceView) {
   const rowId = (id: string, context: string): string =>
     repeated ? JSON.stringify([JSON.parse(context)[0], id]) : id;
   function project(nodes: Forest): Forest {
+    if (quadrantView(view)) return matrixRows(nodes, id => id, taskContexts(nodes))[view];
     if (!repeated) return nodes;
     const days = groupByDay([{ forest: nodes }], 'deadlines');
     const ordered = [...days.keys()].sort().flatMap(day => days.get(day)!);

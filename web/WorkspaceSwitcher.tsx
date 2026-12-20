@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from 'react';
 import { useUI } from './preferences';
 import { nameKey, type Workspaces } from './storage';
-import type { WorkspaceView } from './workspaceViews';
+import { quadrants } from './matrixTasks';
+import { alternateViews, quadrantView, type WorkspaceView } from './workspaceViews';
 
 type Props = {
   index: Workspaces;
@@ -17,6 +18,26 @@ type Props = {
   onEscape: () => void;
 };
 type Target = { id: string; after: boolean } | 'delete' | null;
+
+export function ViewButtons({ view, onView, document = false }: {
+  view: WorkspaceView | null; onView: (view: WorkspaceView) => void; document?: boolean;
+}) {
+  const { t } = useUI();
+  const current = quadrantView(view) ? view : 'deadlines';
+  const next = alternateViews[(alternateViews.indexOf(current) + 1) % alternateViews.length];
+  const label = (key: typeof current) => t(key === 'deadlines' ? 'Deadlines' : quadrants[key][0]);
+  const active = view === current;
+  return <div className="space-views">
+    <button data-view="all" aria-current={view === 'all' || (document && !view) || undefined}
+      aria-label={t(document ? 'Document' : 'All workspace view')} onClick={() => onView('all')}>
+      {t(document ? 'Document' : 'All')}
+    </button>
+    <button data-view={current} aria-current={active || undefined}
+      aria-label={!document && current === 'deadlines' ? t('Deadlines workspace view') : label(current)}
+      title={active ? t('Switch to {name}', { name: label(next) }) : label(current)}
+      onClick={() => onView(active ? next : current)}>{label(current)}</button>
+  </div>;
+}
 
 export default function WorkspaceSwitcher({ index, view, onView, tabScroll, lastClick, onUpdate, canDelete, receiving, dropSpace, onMove, onEscape }: Props) {
   const { t } = useUI();
@@ -104,13 +125,7 @@ export default function WorkspaceSwitcher({ index, view, onView, tabScroll, last
         else onEscape();
       }
     }}>
-    <div className="space-views">
-      {(['all', 'deadlines'] as const).map(key => <button key={key} data-view={key}
-        aria-current={view === key || undefined} aria-label={t(key === 'all' ? 'All workspace view' : 'Deadlines workspace view')}
-        onClick={() => { if (!receiving && view !== key) onView(key); }}>
-        {t(key === 'all' ? 'All' : 'Deadlines')}
-      </button>)}
-    </div>
+    <ViewButtons view={view} onView={next => { if (!receiving && view !== next) onView(next); }} />
     <div className="space-tabs" ref={tabs}>
       {spaces.map((item, i) => {
         const { id, name } = item;

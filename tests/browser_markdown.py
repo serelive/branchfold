@@ -1052,12 +1052,27 @@ assert not names('[data-quadrant=aside]')
 click('[data-view=all]')
 assert names('[data-quadrant=aside]')==['Buy groceries']
 (ARTIFACTS/'matrix.png').write_bytes(base64.b64decode(req('/screenshot')))
+assert not js('return document.querySelector(".matrix-grid input, .matrix-grid .priority-badge")')
+click(schedule+' [aria-label="Draft abstract"] .matrix-link')
+assert js('return document.activeElement.ariaLabel')=='Draft abstract'
+click(handle(schedule,'Review budget'))
+assert stored()[0]['children'][1]['done']
+click(handle(schedule,'Review budget'))
+assert not stored()[0]['children'][1]['done']
+drag_queue(handle('[data-quadrant=delegate]','Workshop'),schedule)
+assert names(schedule)[-2:] == ['Workshop','Book a room']
+drag_queue(handle(schedule,'Workshop'),schedule+' [aria-label="Research proposal"]')
+assert names(schedule)[0]=='Workshop' and stored()[0]['id']=='Research proposal'
+button('Undo')
+button('Undo')
 button('Expand Schedule')
-assert not names(source)
-drag_queue(handle(schedule,'Review budget'),schedule+' [aria-label="Draft abstract"]',-13)
-assert names(schedule)==['Research proposal','Review budget','Draft abstract']
-button('Show four quadrants')
-click('[data-view=deadlines]')
+assert not names(source) and not js('return document.querySelector(".matrix")')
+assert js('return [...document.querySelectorAll(".space-views button")].map(b=>b.textContent)')==['All','Schedule']
+drag_queue(handle('.workspace','Review budget'),'.workspace [aria-label="Draft abstract"]',-13)
+assert names('.workspace')==['Research proposal','Review budget','Draft abstract']
+for group in ['schedule','delegate','aside']:
+ click('[data-view='+group+']')
+click('.matrix-trigger')
 assert names(schedule)==['Draft abstract'] and not names('[data-quadrant=aside]')
 assert js('return document.querySelector(".matrix-source .tool-badges").textContent.includes("#Grant")')
 click('[data-tab=main]')

@@ -73,9 +73,13 @@ Drag an unfinished task’s circle into a quadrant. With the keyboard, select a 
 
 To change a priority, drag the task that defines it to another quadrant. Drag it back to the source tree or select **Clear priority** to clear the whole branch. Assigning a parent replaces earlier choices on its descendants. Only **Undo** brings those choices back. If a dated task inherits its priority from a parent outside **Deadlines**, switch to **All** or its workspace to change that parent.
 
-Use the expand icon in a heading to work in one quadrant. Rename tasks, fold branches, create children, reorder subtasks or mark them complete using the usual tree controls. Each edit changes the original task. As in **Deadlines**, the top rows are fixed. Finished tasks leave the quadrant and return if reopened. Use the shrink icon to return to all four quadrants.
+In the panel, click a circle to complete or reopen a task. Click the title to reveal and select its row in the source tree. Drag a quadrant root to reposition its entire branch, or focus its handle and press Ctrl/Cmd+↑ or ↓. The workspace keeps its original order. The panel follows the source view’s visibility rules, so **Deadlines** still hides completed tasks.
 
-**Settings → Tree display → Priority labels** shows or hides both labels on task rows. In VS Code, use **Save document** to write the changes to Markdown.
+Choose the expand icon to open a quadrant as an editable tree across workspaces. Use the usual outline controls to rename tasks, add children and rearrange subtasks. The top rows stay fixed. In VS Code the view covers the open document.
+
+The navigator shows **All** and one other view. Click **Deadlines** while it’s active to cycle through **Do first → Schedule → Delegate → Set aside → Deadlines**. Select **All** or a workspace to return to the regular outline. Use **Matrix** to reopen the panel.
+
+**Settings → Tree display → Priority labels** controls badges on ordinary task rows. The panel and full-page quadrant trees omit these badges. In VS Code, use **Save document** to write the changes to Markdown.
 
 ## Time queue
 

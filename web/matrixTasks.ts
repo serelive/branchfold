@@ -48,7 +48,7 @@ export function taskContexts(forest: Forest) {
 export function classify(forest: Forest, id: string, target?: Group) {
   const path = nodePath(forest, id);
   const task = path.at(-1);
-  if (!task || (target && task.done) || path.slice(0, -1).some(assignment)) return forest;
+  if (!task || (target && task.done && !assignment(task)) || path.slice(0, -1).some(assignment)) return forest;
   if (assignment(task) === target) return forest;
   function clear(task: TaskNode): TaskNode {
     const { metadata, ...node } = task;
@@ -58,6 +58,7 @@ export function classify(forest: Forest, id: string, target?: Group) {
       delete fields.important;
     }
     if (legacyGroup(fields.matrix)) delete fields.matrix;
+    if (typeof fields.matrixOrder === 'number') delete fields.matrixOrder;
     return { ...node, children: node.children.map(clear), ...(Object.keys(fields).length ? { metadata: fields } : {}) };
   }
   return updateNode(forest, id, node => {
@@ -73,26 +74,44 @@ export function classify(forest: Forest, id: string, target?: Group) {
 
 export type MatrixRows = Record<Group, Forest>;
 
-// Keep one row per unfinished task, even if Deadlines repeats a child under
-// several dated ancestors. Folds in a quadrant are independent of the source.
-export function matrixRows(left: Forest, taskId: (row: string) => string, prefix: string, contexts: Map<string, Context>) {
+// Deduplicate tasks that also appear under a dated ancestor. Keep completed
+// rows from the source view available for reopening.
+export function matrixRows(left: Forest, taskId: (row: string) => string, contexts: Map<string, Context>) {
   const rows: MatrixRows = { do: [], schedule: [], delegate: [], aside: [] };
   const candidates = new Map<string, TaskNode>();
   const nested = new Set<string>();
   function collect(node: TaskNode, hasParent: boolean) {
     const id = taskId(node.id);
-    const eligible = !node.done && !!contexts.get(id)?.group;
-    if (eligible && hasParent) nested.add(id);
+    if (hasParent) nested.add(id);
     if (candidates.has(id)) return;
-    if (eligible) candidates.set(id, node);
-    node.children.forEach(child => collect(child, eligible));
+    const assigned = !!contexts.get(id)?.group;
+    if (assigned) candidates.set(id, node);
+    node.children.forEach(child => collect(child, assigned));
   }
   left.forEach(root => collect(root, false));
-  function project(node: TaskNode): TaskNode {
-    return { ...node, id: prefix + taskId(node.id), children: node.children.filter(child => !child.done).map(project) };
-  }
   for (const [id, node] of candidates) {
-    if (!nested.has(id)) rows[contexts.get(id)!.group!].push(project(node));
+    if (!nested.has(id)) rows[contexts.get(id)!.group!].push(node);
   }
+  for (const group of groups) rows[group].sort((a, b) => rank(a) - rank(b));
   return rows;
+}
+
+function rank(node: TaskNode) {
+  const value = node.metadata?.matrixOrder;
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
+// Order projected roots without reparenting tasks or reordering the outline.
+export function reorderRoots(forest: Forest, roots: string[], id: string, slot: number) {
+  const from = roots.indexOf(id);
+  if (from < 0 || slot === from || slot === from + 1) return forest;
+  const ordered = roots.filter(item => item !== id);
+  ordered.splice(slot > from ? slot - 1 : slot, 0, roots[from]);
+  const ranks = new Map(ordered.map((item, i) => [item, i + 1]));
+  function visit(node: TaskNode): TaskNode {
+    const order = ranks.get(node.id);
+    if (order) return { ...node, metadata: { ...node.metadata, matrixOrder: order } };
+    return { ...node, children: node.children.map(visit) };
+  }
+  return forest.map(visit);
 }
