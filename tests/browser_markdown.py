@@ -70,6 +70,8 @@ source = "# Project\n\nIntro context\n\n- [ ] Parent\n  - [x] Child\n\n  Notes s
 fixture_path = ARTIFACTS / 'markdown-plan.md'
 fixture_path.write_text(source)
 load([{'id':'existing','title':'Existing','done':False,'children':[]}])
+if not js("return !!window.showDirectoryPicker"):
+ assert js('return document.querySelector(".settings-panel").textContent.includes("Folder access unavailable. Use Export JSON.")')
 assert js('return document.querySelector(".workspace").classList.contains("directory-guides")')
 assert js('return document.querySelector(".workspace").classList.contains("leaf-drawings")')
 text('input[aria-label="Markdown import"]', str(fixture_path))

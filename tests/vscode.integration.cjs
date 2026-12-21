@@ -13,10 +13,11 @@ exports.run = async function () {
     await fs.writeFile(file, original);
     const document = await vscode.workspace.openTextDocument(vscode.Uri.file(file));
     await vscode.window.showTextDocument(document);
-    const port = createEditorPort(document);
+    const globalStorageUri = vscode.Uri.file(path.join(folder, 'storage'));
+    const port = createEditorPort(document, globalStorageUri);
     const request = () => ({ ...port.current(), tree: JSON.stringify({ version: 1, nodes: [{ id: 'root', title: 'Renamed', tools: ['ChatGPT', 'Notion'], done: true, children: [{ id: 'new', title: 'New child', done: false, children: [] }] }] }) });
     const recoveryStore = new Map();
-    const context = { extensionUri: vscode.Uri.file(path.resolve(__dirname, '../extension')), workspaceState: { get: key => recoveryStore.get(key), update: async (key, value) => { if (value === undefined) recoveryStore.delete(key); else recoveryStore.set(key, value); } } };
+    const context = { globalStorageUri, extensionUri: vscode.Uri.file(path.resolve(__dirname, '../extension')), workspaceState: { get: key => recoveryStore.get(key), update: async (key, value) => { if (value === undefined) recoveryStore.delete(key); else recoveryStore.set(key, value); } } };
     const panel = await openDocument(context, document.uri);
     const nonce = panel.webview.html.match(/nonce="([^"]+)"/)[1];
     const appearanceProbe = `<script nonce="${nonce}">
@@ -331,9 +332,15 @@ exports.run = async function () {
     assert.equal(await fs.readFile(file, 'utf8'), original);
     passed.push('loading and preparing edits leaves the original document unchanged');
     await saveTree(port, initial);
+    const backups = path.join(globalStorageUri.fsPath, 'backups');
+    const [key] = await fs.readdir(backups);
+    const [snapshot] = await fs.readdir(path.join(backups, key));
+    assert.equal(await fs.readFile(path.join(backups, key, snapshot), 'utf8'), original);
+    passed.push('pre-save Markdown backup preserves the original BOM, line endings, heading and notes');
     assert.equal(await fs.readFile(file, 'utf8'), '\uFEFF- [x] Renamed <!--branchfold:{"tools":["ChatGPT","Notion"]}-->\r\n  - [ ] New child\r\n');
     assert.equal(document.isDirty, false);
     passed.push('explicit Save writes the structured tree, omits notes and headings, and uses the document encoding/EOL');
+    await vscode.window.showTextDocument(document, { viewColumn: vscode.ViewColumn.One, preserveFocus: false });
     await vscode.commands.executeCommand('undo');
     await document.save();
     assert.equal(await fs.readFile(file, 'utf8'), original);

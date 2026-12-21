@@ -50,6 +50,18 @@ External changes refresh a clean view automatically. If you have unsaved tree ed
 
 The [Markdown reference](../reference/markdown-storage.md) describes the conversion format and save behavior.
 
+## Automatic backups
+
+**VS Code** keeps a timestamped copy of the original Markdown before **Save document** replaces its contents. Run **Branchfold: Reveal Markdown Backups** in the Command Palette. Each document has a separate folder in the extension’s global storage. Open the copy with the matching filename and timestamp in a text editor. Copy the content you need back into your project. The backup includes headings, notes and original formatting. If the copy fails, Branchfold stops the save.
+
+**Browser** backups are optional. Open **Settings → Automatic JSON backup → Choose backup folder**. Choose a private folder outside your repositories and grant write access. This backs up **all saved workspaces** with tool lists, goals, queue and deadlines regardless of manual export settings.
+
+Branchfold creates a timestamped JSON file and updates it about a second after changes stop. Wait for **Backup up to date** before closing the tab. A reload or full restore starts a new file. If the browser requires permission again, reselect the folder. **Stop backups** forgets the folder and leaves existing copies in place.
+
+Use [Restore all workspaces](#restore-all-workspaces) to recover from JSON. If the browser lacks folder access or reports a backup failure, use [manual export](#import-and-export-task-trees). Edits that failed to save to browser storage require manual export.
+
+Both hosts keep older files until you remove them. Backups contain readable project data, including hidden tasks. Review old copies periodically and keep sensitive files private.
+
 ## Saving and recovery
 
 The browser saves each workspace in localStorage. Use the same browser profile and URL to return to your workspaces, and keep one editing tab open at a time. Clearing site data removes all local workspaces and the shared map. Keep an [All information backup](#restore-all-workspaces) outside the browser.

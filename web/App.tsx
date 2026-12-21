@@ -1,4 +1,5 @@
 import { selectedRoots, selectionRange } from './selection';
+import { useAutomaticBackup } from './automaticBackup';
 import { TREE_CLIPBOARD_TYPE, CUT_CLIPBOARD_TYPE, readClipboardTree, pasteTree, moveSelection } from './clipboard';
 import ToolCatalogSettings from './ToolCatalogSettings';
 import { CATALOG_KEY, loadCatalog, mergeCatalog, discoverTools, rankedTools } from './toolCatalog';
@@ -8,7 +9,7 @@ import { QueueTagEditor } from './AnnotationPopover';
 import ToolEditor from './ToolEditor';
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type KeyboardEvent } from 'react';
 import { addNode, updateNode, toggleCompletion, toggleVisibility, isMarked, serializeForest, findNode, nodeLocation, nodePath, visibleNodes, deleteNode, moveNode, moveRelative, outlineMove, type OutlineMove, type Forest, type DropPosition } from './tree';
-import { applyWrites, nameKey, loadForest, saveForest, loadWorkspaces, workspaceKey, STORAGE_KEY, WORKSPACES_KEY, type Workspaces } from './storage';
+import { applyWrites, nameKey, loadForest, notifySaved, saveForest, loadWorkspaces, workspaceKey, STORAGE_KEY, WORKSPACES_KEY, type Workspaces } from './storage';
 import { editWorkspaces, moveAcross, restoreMove, stepHistory, type HistoryEntry, type Session, type Snapshot } from './workspaceMoves';
 import WorkspaceSwitcher, { ViewButtons } from './WorkspaceSwitcher';
 import { quadrantView, workspaceView, type WorkspaceView } from './workspaceViews';
@@ -67,6 +68,7 @@ type QueueProps = {
   queueView: RefObject<QueueView>;
 };
 type BrowserSpace = {
+  backup: ReturnType<typeof useAutomaticBackup>;
   view: WorkspaceView | null;
   switchView: (view: WorkspaceView | null, session: Session) => void;
   reveal: string | null;
@@ -92,6 +94,7 @@ export default function App(props: AppProps = {}) {
 function BrowserEditor(queue: QueueProps) {
   const [view, setView] = useState<WorkspaceView | null>(null);
   const [generation, setGeneration] = useState(0);
+  const backup = useAutomaticBackup(generation);
   const [reveal, setReveal] = useState<string | null>(null);
   const { t } = useUI();
   const [index, setIndex] = useState(() => {
@@ -142,7 +145,7 @@ function BrowserEditor(queue: QueueProps) {
     setReveal(null); setIndex(next); setGeneration(n => n + 1);
     tabScroll.current = 0;
   }
-  return <Editor key={JSON.stringify([generation, active, view])} {...queue} space={{ index, view, switchView, restored, sessions: sessions.current, tabScroll, lastClick, reveal, setReveal, update }} />;
+  return <Editor key={JSON.stringify([generation, active, view])} {...queue} space={{ backup, index, view, switchView, restored, sessions: sessions.current, tabScroll, lastClick, reveal, setReveal, update }} />;
 }
 
 function Editor({ document: host, space, matrixOpen, setMatrixOpen, panel, setPanel, gantt, setGantt, queueView }: AppProps & QueueProps & { space?: BrowserSpace }) {
@@ -199,7 +202,7 @@ function Editor({ document: host, space, matrixOpen, setMatrixOpen, panel, setPa
   const [catalog, setCatalog] = useState(() => loadCatalog(initial.nodes, catalogKey));
   useEffect(() => {
     if (view || initial.error) return;
-    try { localStorage.setItem(catalogKey, JSON.stringify(catalog)); } catch { /* Session choices remain usable. */ }
+    try { localStorage.setItem(catalogKey, JSON.stringify(catalog)); notifySaved(); } catch { /* Session choices remain usable. */ }
   }, [catalog, catalogKey, initial.error, view]);
   const toolOptions = useMemo(() => rankedTools(view ? mergeCatalog(catalog, discoverTools(forest)) : catalog, forest),
     [catalog, forest, view]);
@@ -1236,6 +1239,15 @@ function Editor({ document: host, space, matrixOpen, setMatrixOpen, panel, setPa
             </div>
             <small>{t('PDF includes folded and hidden tasks.')}</small>
           </fieldset>}
+          {space && <fieldset className="files"><legend>{t('Automatic JSON backup')}</legend>
+            {space.backup.supported ? <>
+              <small>{t('All workspaces, goals, queue and deadlines. Choose a private folder outside Git.')}</small>
+              <button disabled={space.backup.busy} onClick={() => void space.backup.configure(true)}>{t('Choose backup folder')}</button>
+              {(space.backup.folder || space.backup.paused) &&
+                <button disabled={space.backup.busy} onClick={() => void space.backup.configure(false)}>{t('Stop backups')}</button>}
+              <small role="status">{space.backup.folder?.name} {t(saveError ? 'Export unsaved changes manually.' : space.backup.message)}</small>
+            </> : <small>{t('Folder access unavailable. Use Export JSON.')}</small>}
+          </fieldset>}
         </SettingsPanel>
         </>}
       </div>}
@@ -1372,7 +1384,7 @@ function Editor({ document: host, space, matrixOpen, setMatrixOpen, panel, setPa
       <footer>
         <div className="editor-status">
           {!!forest.length && <span className="mode" aria-live="polite">{editingId ? t("Editing") : t("Navigation")}</span>}
-          <span role="status" className={saveError ? 'warning' : 'save-status'}>{host ? host.status : saveError ? t("Changes are only in memory: browser storage could not save them. Export JSON before leaving.") : t("Saved in this browser")}{notice && ` · ${t(notice)}`}</span>
+          <span role="status" className={saveError || space?.backup.warning ? 'warning' : 'save-status'}>{host ? host.status : saveError ? t("Changes are only in memory: browser storage could not save them. Export JSON before leaving.") : space?.backup.warning ? t(space.backup.message) : t("Saved in this browser")}{notice && ` · ${t(notice)}`}</span>
         </div>
         {!fullPage && <ShortcutGuide />}
       </footer>

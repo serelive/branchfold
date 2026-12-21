@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { watchBackups } from '../web/automaticBackup';
 import { browserExport, previewRestore, readBackupFile } from '../web/backup';
 import { GOALS_KEY, loadGraph, projectKey } from '../web/goals';
 import { importPlan } from '../web/goalDocument';
@@ -162,3 +163,48 @@ for (const format of ['md', 'json'] as const) {
     }
   });
 }
+
+it('backs up all saved workspaces, refreshes after edits and stops on request', async () => {
+  vi.useFakeTimers();
+  const write = vi.fn(async (_json: string) => {});
+  const close = vi.fn(async () => {});
+  const abort = vi.fn(async () => {});
+  const getFileHandle = vi.fn(async () => ({ createWritable: async () => ({ write, close, abort }) }));
+  const status = vi.fn();
+  const stop = watchBackups({ getFileHandle } as unknown as FileSystemDirectoryHandle, status);
+  try {
+    await vi.advanceTimersByTimeAsync(0);
+    expect(getFileHandle).toHaveBeenCalledWith(expect.stringMatching(/^branchfold-.*\.json$/), { create: true });
+    const initial = read(write.mock.calls[0][0], 'json');
+    expect(initial.graph).toEqual({ goals, layout });
+    expect(initial.workspaces.map(w => w.nodes)).toEqual([other, forest, []]);
+    expect(close).toHaveBeenCalledOnce();
+    saveForest(localStorage, [], 'main');
+    saveForest(localStorage, other, 'e');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(write).toHaveBeenCalledTimes(2);
+    expect(getFileHandle).toHaveBeenCalledOnce();
+    expect(read(write.mock.calls[1][0], 'json').workspaces.map(w => w.nodes)).toEqual([[], forest, other]);
+    write.mockRejectedValueOnce(new Error('Disk full'));
+    saveForest(localStorage, other, 'main');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(abort).toHaveBeenCalledOnce();
+    expect(close).toHaveBeenCalledTimes(2);
+    expect(status).toHaveBeenLastCalledWith(expect.stringContaining('Backup failed'));
+    expect(loadForest(localStorage)).toEqual(other);
+    stop();
+    saveForest(localStorage, [], 'r');
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(write).toHaveBeenCalledTimes(3);
+  } finally { stop(); vi.useRealTimers(); }
+});
+
+it('keeps the previous JSON snapshot when a workspace cannot be read', () => {
+  localStorage.setItem(WORKSPACES_KEY, 'broken');
+  const getFileHandle = vi.fn();
+  const status = vi.fn();
+  const stop = watchBackups({ getFileHandle } as unknown as FileSystemDirectoryHandle, status);
+  stop();
+  expect(getFileHandle).not.toHaveBeenCalled();
+  expect(status).toHaveBeenCalledWith(expect.stringContaining('Backup failed'));
+});

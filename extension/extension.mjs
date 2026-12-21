@@ -1,10 +1,15 @@
 import * as vscode from 'vscode';
-import { readFile } from 'node:fs/promises';
-import { randomBytes } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createHash, randomBytes } from 'node:crypto';
 import { saveTree } from './controller';
 import { exportPlan, parsePlan, serializePlan } from '../web/goalDocument';
 
 export function activate(context) {
+  context.subscriptions.push(vscode.commands.registerCommand('branchfold.backups', async () => {
+    const folder = vscode.Uri.joinPath(context.globalStorageUri, 'backups');
+    await vscode.workspace.fs.createDirectory(folder);
+    await vscode.commands.executeCommand('revealFileInOS', folder);
+  }));
   context.subscriptions.push(vscode.commands.registerCommand('branchfold.open', async () => {
     const picked = await vscode.window.showOpenDialog({ canSelectMany: false, filters: { Markdown: ['md', 'markdown'] } });
     if (!picked?.[0]) return;
@@ -45,7 +50,7 @@ export async function openDocument(context, uri) {
   let draft = context.workspaceState?.get(draftKey) ?? null;
   const current = () => ({ source: document.getText(), version: document.version, dirty: document.isDirty, name: uri.path.split('/').pop() });
   const snapshot = () => panel.webview.postMessage({ type: 'snapshot', document: current() });
-  const port = createEditorPort(document);
+  const port = createEditorPort(document, context.globalStorageUri);
   const subscriptions = [
     vscode.workspace.onDidChangeTextDocument(event => { if (event.document.uri.toString() === uri.toString()) snapshot(); }),
     vscode.workspace.onDidSaveTextDocument(saved => { if (saved.uri.toString() === uri.toString()) snapshot(); }),
@@ -108,12 +113,28 @@ export async function openDocument(context, uri) {
   return panel;
 }
 
-export function createEditorPort(document) {
+export function createEditorPort(document, storage) {
   return {
     current: () => ({ source: document.getText(), version: document.version, dirty: document.isDirty }),
     diskMatches: async () => {
       const disk = new TextDecoder('utf-8', { fatal: true }).decode(await vscode.workspace.fs.readFile(document.uri));
       return disk === document.getText();
+    },
+    backup: async source => {
+      const bytes = await vscode.workspace.fs.readFile(document.uri);
+      if (new TextDecoder('utf-8', { fatal: true }).decode(bytes) !== source)
+        throw new Error('Conflict: file changed on disk. Review the source before saving.');
+      const key = createHash('sha256').update(document.uri.toString()).digest('hex').slice(0, 16);
+      const folder = vscode.Uri.joinPath(storage, 'backups', key);
+      const stamp = new Date().toISOString().replace(/:/g, '-');
+      const name = document.uri.path.split('/').pop();
+      const file = vscode.Uri.joinPath(folder, stamp + '-' + randomBytes(4).toString('hex') + '-' + name);
+      try {
+        await mkdir(folder.fsPath, { recursive: true, mode: 0o700 });
+        await writeFile(file.fsPath, bytes, { flag: 'wx', mode: 0o600 });
+      } catch {
+        throw new Error('Markdown backup failed. Check extension storage and retry Save. The source is unchanged.');
+      }
     },
     replace: async (version, start, end, title) => {
       // TextEditor.edit carries the document version into the editor's atomic edit operation.

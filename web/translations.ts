@@ -1,5 +1,16 @@
 // UI strings only: task titles and imported document contents are never translated.
 export const chinese: Record<string, string> = {
+  'Automatic JSON backup': '自动备份 JSON',
+  'Export unsaved changes manually.': '请手动导出尚未保存的更改。',
+  'All workspaces, goals, queue and deadlines. Choose a private folder outside Git.': '包含所有工作区、目标、队列和截止日期。请选择 Git 仓库外的私人文件夹。',
+  'Choose backup folder': '选择备份文件夹', 'Stop backups': '停止备份',
+  'Backing up…': '正在备份…', 'Backup up to date': '备份已更新',
+  'Backup failed. Check storage and choose a folder again.': '备份失败。请检查存储空间并重新选择文件夹。',
+  'Choose the backup folder again to resume.': '请重新选择备份文件夹以恢复备份。',
+  'Backup settings unavailable. Use Export JSON.': '备份设置不可用。请手动导出 JSON。',
+  'Could not change the backup folder.': '无法更改备份文件夹。',
+  'Folder access unavailable. Use Export JSON.': '无法访问文件夹。请手动导出 JSON。',
+  'Markdown backup failed. Check extension storage and retry Save. The source is unchanged.': 'Markdown 备份失败。请检查扩展存储空间后重新保存。源文件未更改。',
   'Matrix': '四象限', 'Eisenhower Matrix': '艾森豪威尔矩阵',
   'Do first': '立即做', 'Schedule': '安排时间', 'Delegate': '委派', 'Set aside': '暂缓',
   'Important': '重要', 'Not important': '不重要', 'Urgent': '紧急', 'Not urgent': '不紧急',

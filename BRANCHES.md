@@ -185,3 +185,7 @@ Issues and PRs hold individual discussions. This tree tracks milestones, not Git
   - [x] Simplify panel rows to completion, source navigation and root positioning. Keep editing in the tree and cycle the second navigator button through Deadlines and the four quadrants.
   - [x] Verify 232 tests, both builds, Firefox navigation and drag regressions, and VS Code integration.
   - [x] Replace cycling with a direct view picker. Fold Matrix branches independently and keep tags, tools and deadline flags visible. Verify 233 tests, both builds, both Firefox suites and VS Code integration.
+  - [x] Return to the source document when revealing Queue and Deadlines entries from filtered VS Code views. Verify navigation in the webview.
+- [x] Add [automatic backups](docs/user/guide/files.md#automatic-backups) outside the project and retain Git protection for private materials.
+  - [x] Check pre-save Markdown bytes, failed writes and external edit conflicts. Verify full JSON snapshots, updates and stopping in a disposable browser directory.
+- [ ] Verify native folder selection, permission renewal and recovery on a browser with directory access.

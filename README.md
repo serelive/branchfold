@@ -21,7 +21,7 @@ Open the [web app](https://serelive.github.io/branchfold/) and choose **+ Add ro
 
 **Markdown export and VS Code Save omit headings, separate notes and other unstructured content.** Save replaces the selected document. Keep a copy of mixed-content files.
 
-Browser imports leave the original file alone. Data stays in the current browser profile and site. Before clearing storage or moving devices, [export All information](docs/user/guide/files.md#import-and-export-task-trees) with goals, queue and deadlines included.
+Browser imports leave the original file alone. Workspaces stay in the current browser profile and site. [Automatic backups](docs/user/guide/files.md#automatic-backups) preserve the previous Markdown in VS Code and can save all browser workspaces to a private folder. Before clearing storage or moving devices, [export All information](docs/user/guide/files.md#import-and-export-task-trees) with goals, queue and deadlines included.
 
 ## Contribute
 

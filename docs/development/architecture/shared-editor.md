@@ -12,6 +12,12 @@ The [backup adapter](../../../web/backup.ts) supports two browser scopes. Curren
 
 Single-tree imports apply to the active tree and leave its map in place. All-workspace backups have a separate replacement preview and no undo. The file picker accepts up to 16 MiB for these backups and 2 MiB for single trees. The reader checks workspace names, IDs, trees, catalogs and map references before offering restore. Confirmation checks for storage changes since preview, writes the workspace index last and clears cached sessions on success. A failed write rolls back prior writes that still match this operation. See [the file formats](../../user/reference/markdown-storage.md#browser-workspace-backups).
 
+### Automatic backups
+
+The [browser backup writer](../../../web/automaticBackup.ts) stores a directory handle in IndexedDB. It resumes only with write permission. Successful local writes and storage events trigger a debounced export from saved workspace data. The writer validates the version 2 JSON against the import format and size limit, serializes writes and closes the stream to commit. Reload and full restore rotate the destination. Test failed writes, permission loss and [restore across workspaces](../../../tests/backup.test.ts).
+
+The [extension host](../../../extension/extension.mjs) writes the original bytes to exclusive timestamped files under global storage, grouped by a hash of the source URI. The [save controller](../../../extension/controller.ts) checks disk and editor state again after backup. A failed backup prevents replacement. Check the original bytes, including BOM and line endings, with the [VS Code integration suite](../../../tests/vscode.integration.cjs).
+
 ### PDF snapshots
 
 The [PDF renderer](../../../web/pdf.ts) reads the current working tree, including unsaved edits. Settings resolves the active task against the full tree to export its project, its subtree or the whole workspace or document. A drag starts at the dragged node. Filtering, folding and focusing leave the export contents unchanged. Scheduled dates appear beside tool labels and visibility marks. The queue and goal graph are separate views.

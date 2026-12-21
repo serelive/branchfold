@@ -64,4 +64,4 @@ For timeline changes, include undated rows, folded branches, uneven time scales 
 
 ## Local fixtures
 
-Use disposable documents for save/import tests. The ignored `sandbox/` is an independent project root: keep its files and links inside it. A fresh checkout excludes personal fixtures and `materials/branchfold-backup.json`; create a synthetic checklist instead. CI must not depend on ignored data.
+Use disposable documents for save/import tests. The ignored `sandbox/` is an independent project root. Keep its files and links inside it. Reserve `materials/` for ignored local files. Choose a private folder outside the checkout for automatic browser backups. The legacy `material/branchfold-backup.json` path remains ignored. Use synthetic checklists in CI.
