@@ -388,6 +388,8 @@ function Editor({ document: host, space, matrixOpen, setMatrixOpen, panel, setPa
   }
   function revealTask(id: string, workspace?: string) {
     setFullPage(false);
+    // Queue and Goals supply source IDs, while a projected row can have several keys.
+    if (host) switchDocument('all');
     if (space && workspace && (view || workspace !== spaceId)) {
       if (switchSpace({ ...space.index, active: workspace })) space.setReveal(id);
       else setTransfer({ error: 'Workspace changes could not be saved. Export your tasks before reloading.' });
@@ -1109,7 +1111,6 @@ function Editor({ document: host, space, matrixOpen, setMatrixOpen, panel, setPa
   }
   function revealFromPage(id: string, workspace?: string) {
     setGoalsOpen(false); setMatrixOpen(false);
-    if (host) switchDocument('all');
     revealTask(id, workspace);
   }
   function switchDocument(next: WorkspaceView) {

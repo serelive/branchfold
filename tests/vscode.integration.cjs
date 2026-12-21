@@ -106,6 +106,17 @@ exports.run = async function () {
           await waitFor(() => document.querySelector('.queue-day:first-child .queue-due') && document.querySelector('.queue-day:nth-child(2) .queue-deadlines'));
           document.querySelector('.queue-options input').click();
           await waitFor(() => !document.querySelector('.queue-due'));
+          document.querySelector('.matrix-trigger').click();
+          await waitFor(() => document.querySelector('.space-views select'));
+          const picker = document.querySelector('.space-views select');
+          picker.value = 'deadlines';
+          picker.dispatchEvent(new Event('change', { bubbles: true }));
+          await waitFor(() => document.querySelectorAll('[data-row-id]').length === 1);
+          document.querySelector('.queue-trigger').click();
+          await waitFor(() => document.querySelector('.queue-link'));
+          document.querySelector('.queue-link').click();
+          await waitFor(() => document.querySelectorAll('[data-row-id]').length === 2 &&
+            document.activeElement.getAttribute('aria-label') === 'Child');
           document.querySelector('.deadline-trigger').click();
           await waitFor(() => document.querySelector('.queue-day:nth-child(2) .queue-link'));
           document.querySelector('button[title="Undo"]').click();
@@ -289,6 +300,7 @@ exports.run = async function () {
     passed.push('editing Enter inserts directly below the expanded parent and modified Enter leaves the outline unchanged');
     passed.push('document project archive and subtask hiding support undo');
     passed.push('matrix classifies a document subtask and supports undo');
+    passed.push('queue reveals the document task from the Deadlines projection');
     passed.push('goal map links only the document root and supports undo');
     passed.push('document deadlines, schedules and Gantt ends are independent, with inherited tags, completion and undo');
     passed.push('real webview renders tasks and preserves Branchfold colors through light/dark/light switching');

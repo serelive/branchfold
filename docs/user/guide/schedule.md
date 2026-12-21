@@ -14,7 +14,7 @@ A green line marks the top of today’s section in both date lists. Use the expa
 - **Explore** by clicking a date to fold its entries or a branch handle to show subtasks. Click a title to select the original task in its workspace.
 - **Remove** an entry with **×**. Its task and descendants stay in the outline. Escape cancels a drag. Undo and Redo cover scheduling and ordering.
 
-The outline keeps its original structure and order. Browser changes save locally. In VS Code, choose **Save document** to write the queue dates, positions and tags to Markdown.
+The outline keeps its original structure and order. Browser changes save locally. In VS Code, clicking an entry title returns to **Document** and reveals the task, even from a filtered view. Choose **Save document** to write the queue dates, positions and tags to Markdown.
 
 ### Deadlines
 

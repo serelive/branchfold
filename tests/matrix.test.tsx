@@ -160,6 +160,25 @@ it('deduplicates nested deadline appearances in the document matrix and edits th
   expect(saved[0].children).toEqual([child]);
 });
 
+it.each([
+  ['deadlines', 'Queue', 'Dated'],
+  ['deadlines', 'Queue', 'Outside'],
+  ['do', 'Deadlines', 'Dated'],
+])('returns from the document %s view through %s to reveal %s', async (view, panel, title) => {
+  const user = userEvent.setup();
+  const dated = { ...task('Dated'), metadata: fields };
+  const outside = { ...task('Outside'), metadata: { queueDate: fields.queueDate } };
+  const initialForest = [task('First'), task('Folded', dated, outside)];
+  render(<App document={{ initialForest, onChange: () => { throw new Error('Navigation changed the document'); },
+    onExport: () => {}, onSave: () => {}, status: '', toolbar: null }} />);
+  await user.click(button('Matrix'));
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Choose view' }), view);
+  await user.click(button(panel));
+  await user.click(button(new RegExp('Show .*' + title + ' in task tree')));
+  expect(document.activeElement).toBe(screen.getByRole('treeitem', { name: title }));
+  expect(screen.getByDisplayValue('Folded')).toBeTruthy();
+});
+
 it('reveals a folded source row and toggles completion without an inline panel editor', async () => {
   const user = open();
   await user.click(button('Matrix'));

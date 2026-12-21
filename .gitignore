@@ -51,5 +51,6 @@ Thumbs.db
 # Independent local test project and private materials
 /sandbox/
 /materials/
+/material/branchfold-backup.json
 
 # Keep package-lock.json and uv.lock tracked.
