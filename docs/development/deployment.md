@@ -1,6 +1,6 @@
 # GitHub Pages deployment
 
-The browser app is hosted at **https://serelive.github.io/branchfold/**. The checked-in [workflow](../.github/workflows/pages.yml) publishes `dist/` after pushes to `main`, or manual runs on `main`.
+The browser app is hosted at **https://serelive.github.io/branchfold/**. The checked-in [workflow](../../.github/workflows/pages.yml) publishes `dist/` after pushes to `main`, or manual runs on `main`.
 
 ## Setup and updates
 
@@ -34,3 +34,9 @@ Create/rename a task, refresh, import/export a small tree, and try both themes a
 Roll back by reverting the faulty change through a PR; merging republishes the app. Export important tasks before clearing browser data.
 
 References: [GitHub Pages workflows](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages), [Vite deployment](https://vite.dev/guide/static-deploy#github-pages), [secure UUID API](https://developer.mozilla.org/en-US/docs/Web/API/Crypto/randomUUID).
+
+## Future help site
+
+Today [Pages](../../.github/workflows/pages.yml) runs its own install, tests and website build independently of [CI](../../.github/workflows/ci.yml). A pull request builds without deploying. A main-branch push can publish even if the separate extension build fails.
+
+If the maintainer adopts VitePress, use only [user help](../user/index.md) as the source root. Keep the application at `/branchfold/` and give help the base `/branchfold/help/`. Build the app first, then copy the separately built help output into `dist/help/`. Test deep links, assets and both entry points under that prefix. Keep one Pages workflow responsible for the combined artifact. Publishing help independently to the same site could replace the app.

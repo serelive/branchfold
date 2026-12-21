@@ -2,7 +2,7 @@
 
 Branchfold writes each task once, as a checklist item. The checkbox records completion, indentation records parentage, and line order sets sibling order. A trailing HTML comment holds optional task data. A separate comment defines long-term goals.
 
-For a portable browser backup, select **All information** and keep goals, queue and deadlines enabled. [Import and export instructions](user-guide.md#import-and-export-task-trees) cover Markdown and JSON.
+For a portable browser backup, select **All information** and keep goals, queue and deadlines enabled. [Import and export instructions](../guide/files.md#import-and-export-task-trees) cover Markdown and JSON.
 
 ## What travels with the file
 
@@ -88,4 +88,4 @@ Version 2 JSON stores an ordered `workspaces` array with a `nodes` tree and `cat
 - HTML comments are visible in the raw file and Git history. Anyone with the file can read archived tasks and goal titles.
 - Display preferences, folds, selection and undo history stay outside backups. The browser stores the shared map under `branchfold.goals.v1`.
 
-The [Markdown adapter](../web/markdown.ts) reads and writes task lines. The [goal document adapter](../web/goalDocument.ts) joins projects to the [goal graph](../web/goals.ts). The [queue](../web/queue.ts) and [outline filters](../web/outlineOperations.ts) derive their views from the same tasks.
+[Branchfold help](../index.md)

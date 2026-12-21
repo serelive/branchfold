@@ -8,28 +8,44 @@ Use the bug or feature template. Include reproduction steps, expected/actual beh
 
 Be respectful and constructive. Discuss the behavior or proposal, explain disagreements, and help others reproduce problems.
 
-## Develop and validate
+## Develop and check
 
-1. Fork the repository if you lack write access, then clone your fork.
-2. Create a short-lived branch from current `main`, such as `fix/import-error` or `feat/task-links`.
-3. Install Node as described in the [README](README.md), then run `npm ci`.
-4. Make a focused change and add behavior tests where appropriate.
-5. Run `npm test`, `npm run build:extension`, and `git diff --check`.
+Start from current `main`. Fork first if you need write access, clone your fork and sync its main branch. For a direct checkout with Git, Node and npm installed, a typical change starts like this.
 
-For documentation-only changes, check instructions and relative links. For interaction changes, also exercise affected behavior in a real browser and VS Code when relevant. See [development and testing](docs/development.md); state checks you could not perform.
+```sh
+git clone https://github.com/Serelive/branchfold.git
+cd branchfold
+git status --short --branch
+git switch main
+git pull --ff-only
+git switch -c docs/improve-help
+npm ci
+```
 
-Preserve host interaction parity, IME input, undo, import recovery, and explicit-save conflicts. Update the [shared editor reference](docs/shared-editor.md) when behavior changes. Use [BRANCHES.md](BRANCHES.md) for milestones; GitHub issues and PRs hold individual discussions. Small fixes need no new report.
+Use a short-lived branch appropriate to the change. Keep implementation and tests focused. Follow [development and testing](docs/development/testing.md) for runtime versions and GUI checks. For code changes run `npm test` and `npm run build:extension`. Preserve IME input, undo, import recovery and conflict handling. Exercise affected interactions in a real browser and VS Code where applicable. For documentation alone, check instructions, paths, anchors and navigation. Run builds if tooling consumes changed paths.
 
-## Pull requests
+## Assess documentation impact
 
-Push your branch to your fork or the repository. Open a PR with **base: main** and **compare: your branch**. Explain the problem, resulting behavior, and validation; link the issue when one exists. Use a draft for work in progress. Further pushes update the same PR.
+Update [help](docs/user/index.md) for user-visible changes, [product decisions](docs/development/product/decisions.md) for agreed constraints and [technical references](docs/development/architecture/shared-editor.md) for data or implementation contracts. Keep the [feature index](docs/development/feature-index.md) current when scope or status changes. If no update is needed, say why in the PR.
 
-Review the diff and CI results. Keep builds, private fixtures, credentials, and personal IDE settings out of commits. Commit lockfile changes with dependency changes. Use clear imperative commit subjects; no special syntax is required.
+Use [BRANCHES.md](BRANCHES.md) for milestones and open work. QuickFix needs no report. QuickFeature updates the affected references. If a review document is requested, prefix it with the round identifier from the task tree. Honor explicit re-review gates. Carry lasting decisions and unresolved issues forward before indexing raw records in the [archive](docs/archive/README.md).
 
-Maintainers merge after review and passing checks using the repository's available merge methods. After merging, update local `main` with `git pull --ff-only` and start a fresh branch. Do not rewrite shared history.
+## Prepare a pull request
 
-## Documentation
+Inspect the diff, stage only related changes and run `git diff --cached --check`. Include lockfiles for dependency changes. Exclude private fixtures, credentials, builds and editor state. Commit validated work with a clear imperative subject.
 
-Keep current guidance in stable documents linked from [docs/README.md](docs/README.md). Absorb lasting decisions before moving raw reviews and reports to [docs/archive/](docs/archive/). Historical test results describe their original revision.
+The contributor can push the branch with `git push -u origin HEAD` and open a PR against `main`. Use a draft while work is incomplete. Mark it ready with intent, observed behavior, checks run and omitted, documentation impact and risks. Link related issues. Further pushes update the same PR.
+
+Agents follow [AGENTS.md](AGENTS.md). The maintainer controls branch changes, pushes, PR creation and updates, integration and publication. Each requires explicit authorization for an agent.
+
+## Review and integrate
+
+Use proportionate review. For substantial changes, ask a fresh reviewer to compare the actual base and head, inspect surrounding code, requirements and tests, and distinguish local edits. Review-only agents leave the tree unchanged and report findings locally with severity, location, impact and remedy. Self-review is separate from independent review.
+
+Resolve material findings, repeat affected checks and re-review material fixes. Persistence, migration, destructive operations and compatibility changes need targeted regression and recovery tests and independent review of the final changes. If those checks are incomplete, the maintainer decides whether to defer integration or explicitly accept the recorded risk.
+
+The maintainer reviews the diff and CI results and decides when to integrate. Prefer squash for exploratory commits. Keep useful independent commits where appropriate. A low-risk QuickFix may go directly to integration by explicit maintainer choice. Keep spikes separate until promoted. Avoid rewriting shared history.
+
+A push to `main` starts [Pages deployment](docs/development/deployment.md) independently of CI. PR checks do not publish. Check the deployment result separately. After merging, update local `main` with `git pull --ff-only`.
 
 The project uses [MPL-2.0](LICENSE). For vulnerabilities, follow the [security policy](SECURITY.md).

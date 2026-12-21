@@ -1,13 +1,8 @@
-# Documentation
+# Branchfold documentation
 
-- [User guide](user-guide.md) covers [workspaces](user-guide.md#browser-workspaces), [long-term goals](user-guide.md#long-term-goals), the [time queue](user-guide.md#time-queue), editing, shortcuts and recovery.
-- [Markdown storage](markdown-storage.md) explains task annotations, queue order, archives, goal links and what each host exports.
-- [Shared editor](shared-editor.md): format, interactions, host contracts.
-- [b2 implementation](b2_implementation.md): completed-branch folding and subtree clipboard.
-- [Development and testing](development.md): layout and checks.
-- [Deployment](deployment.md): Pages updates and troubleshooting.
-- [Product decisions](product-decisions.md): direction and deferred ideas.
-- [Planning workflow](development-workflow.md): reviews and archival.
-- [Archive](archive/README.md): original reviews and superseded reports.
+- **Use the app** — [Help](user/index.md), [first steps](user/getting-started.md) and [Markdown storage](user/reference/markdown-storage.md).
+- **Understand or change it** — [Developer guide](development/index.md), [feature status and evidence](development/feature-index.md) and [product decisions](development/product/decisions.md).
+- **Contribute** — [Procedure](../CONTRIBUTING.md), [current work](../BRANCHES.md) and [agent instructions](../AGENTS.md).
+- **Trace a decision** — [Archive](archive/README.md) for original plans, reviews and historical checks.
 
-Start with the [README](../README.md) or [contribution guide](../CONTRIBUTING.md). Current work lives in [BRANCHES.md](../BRANCHES.md).
+Only `user/` is public help source. The [original guide address](user-guide.md) preserves bookmarks. The [repository overview](../README.md) links directly to maintained pages.
