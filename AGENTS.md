@@ -108,7 +108,7 @@ Use Branchfold's methodology for its own development. Maintain a concise, evolvi
 - `BRANCHES.md` is a **coordination document, not a blanket instruction or an autonomous backlog**. Do only what the latest user request authorizes.
 - Because this file may be edited by the user, Codex, and eventually Branchfold itself, treat concurrent modifications and unnecessary reformatting especially carefully.
 
-Keep roles distinct: `AGENTS.md` holds durable agent instructions; `BRANCHES.md` holds current work state; `README.md` explains the project to people. Do not add session-specific repository conditions or temporary prompts to this file.
+Keep roles distinct: `AGENTS.md` holds durable agent instructions; `BRANCHES.md` holds current work state; `README.md` explains the project to people; `docs/` holds maintained product and technical knowledge. Do not add session-specific repository conditions or temporary prompts to this file.
 
 ## Engineering and Git conventions
 
@@ -116,10 +116,35 @@ Keep roles distinct: `AGENTS.md` holds durable agent instructions; `BRANCHES.md`
 - Maintain invariants for subtree moves, ordering, parent relationships, undo, and document edits. Reject cycles and invalid move targets.
 - Test Markdown round trips, nested content, unrelated-content preservation, malformed input, external-edit conflicts, artifact-link paths, and data recovery as relevant to the change.
 - Run available tests, type checks, and builds. Automated component tests do not replace a real-browser check for important drag, keyboard, layout, and IME behavior; report when manual/browser validation was not performed.
-- Keep one repository for now. Favor short-lived `feat/`, `fix/`, `refactor/`, or `spike/` branches for coherent work and experiments; integrate validated work into the repository's established stable branch. Do not assume its name.
-- Automatically commit each coherent modification after it passes relevant validation. Inspect the diff and stage only files belonging to that change; preserve unrelated uncommitted work and keep ignored test data out of commits.
-- Do not create repositories/remotes, change branches, push, publish, rewrite history, or install global tooling unless the user requests it or explicitly authorizes the action.
+- Keep one repository for now. Favor short-lived `feat/`, `fix/`, `refactor/`, `docs/`, or `spike/` branches for coherent work and experiments. Identify the established stable branch rather than assuming its name.
+- During implementation, automatically commit each coherent modification after it passes relevant validation. Inspect the diff and stage only files belonging to that change; preserve unrelated uncommitted work and keep ignored test data out of commits. Review-only tasks do not authorize changes or commits.
+- Do not create repositories/remotes, change branches, push, open or modify remote PRs, merge, publish, rewrite history, delete branches, or install global tooling unless the maintainer requests or explicitly authorizes the action.
 - Do not transmit user tasks or project files to external services by default. Avoid hard-coded personal paths and environment-specific assumptions.
+
+## Integration and review — lightweight pull requests
+
+Use a short-lived branch and a PR into the stable branch as the default integration path, even for a solo-maintainer repository. Local development remains iterative; a PR is a reviewable integration boundary, not a requirement to formalize every experiment. The maintainer may explicitly choose direct integration for a low-risk QuickFix. A spike is not a release candidate unless deliberately promoted.
+
+- **Implementation:** inspect the base and working tree, implement the requested scope, run relevant checks, update affected durable documentation, and commit coherent changes. Prepare a concise PR description covering intent, behavior changes, validation actually performed, and material risks or follow-up. A draft PR is appropriate when work is incomplete.
+- **Independent review:** for substantial features, refactors, and changes affecting persistence, compatibility, or data integrity, use a fresh review session where feasible. Inspect the actual base/head diff, relevant surrounding code, product requirements, tests, and documentation. Review locally before a PR or use the PR's exact base and head; distinguish committed changes from any dirty working tree. Report concrete findings by severity with file/line references, impact, and suggested remedy. A review-only request is read-only by default; do not fix, commit, or post comments without authorization. A self-review is useful but is not an independent review.
+- **Verification and integration:** resolve material findings, rerun affected checks, and re-review affected changes after material revisions. Persistence, migration, destructive actions, and compatibility changes require targeted recovery/regression validation and independent review of the final relevant changes, or an explicit maintainer decision to defer integration or accept a documented residual risk. Honor any explicit re-review gate. Report unperformed tests and blockers; never invent a passing check or approval.
+- **Merge and release:** the maintainer decides whether to merge and publish. Prefer squash merge for exploratory implementation commits unless their separate history is useful. Use existing CI and deployment conventions; PR validation must not publish production. Do not assume merging and deployment are equivalent without checking the repository configuration.
+
+QuickFix needs no standalone report; QuickFeature updates affected references and receives proportionate validation. A concise PR body and review comments normally suffice. Do not require another GitHub account's approval as a substitute for the maintainer's decision; an agent using the maintainer's credentials is not a separate GitHub reviewer. Repository rules, required checks, and automation changes require maintainer authorization.
+
+## Documentation ownership and maintenance
+
+Keep documentation in the repository and evolve it with the product. Use `docs/README.md` as the documentation map. Separate three audiences/content types logically (use `docs/user/`, `docs/development/`, and `docs/archive/` when the documentation is reorganized):
+
+- **User documentation:** explain currently available behavior, workflows, data safety, host differences, and reference material in language useful to actual users. Keep planned features clearly labeled and out of ordinary usage instructions.
+- **Development documentation:** maintain a compact feature index, intended product behavior and constraints, architecture, data formats, engineering/validation procedures, and durable design decisions where useful. Record observed behavior separately from approved requirements when they differ; code is evidence of implementation, not automatic authorization of a specification. Link to tests or code where this improves precision.
+- **Archive:** retain historically useful review reports, superseded plans, and other records only after carrying forward lasting decisions, unresolved work, and important constraints. Mark historical claims and verification as historical; an archived report is not a current requirement or a passing current test.
+
+Prefer a single maintained home for each durable fact and cross-link related user and development material. The feature index is a navigation and status aid, not a second task backlog. `BRANCHES.md` remains the active task tree; Git and PRs retain change history and discussion. Avoid duplicating PR summaries in permanent reports or expanding `AGENTS.md` into a feature catalog. Use the existing documentation paths until a migration establishes and verifies new ones; update inbound links and navigation when moving files.
+
+For each substantive change, assess documentation impact before considering implementation complete. Update the user guide for changed user-visible behavior, product specifications for changed intended behavior, and technical references for changed contracts or architecture, as applicable. Keep code, tests, and necessary documentation in the same PR. For internal or trivial changes with no documentation impact, no new document is required. Update the feature index only when its status, boundaries, or links change. Clearly identify remaining documentation gaps in the handoff rather than silently claiming completeness.
+
+Public help sites should be generated from the maintained user documentation rather than copied into a second source tree. Keep development and archive material out of the public help build by default; exclusion from a site does not make files in a public repository private. Preserve existing app deployment and URLs when introducing a docs site. Do not introduce a new publishing stack or change deployment settings without authorization.
 
 ## Writing style — human-oriented technical documentation
 
@@ -137,11 +162,11 @@ Maintain factual accuracy, necessary technical detail, and honest uncertainty. F
 
 ## Coding-agent workflow
 
-**Before:** Inspect the repository and Git status, read relevant docs and `BRANCHES.md`, identify the smallest requested deliverable, and check what existing functionality must be preserved. Clarify a genuinely blocking ambiguity; otherwise use a conservative, reversible assumption.
+**Before:** Determine whether the request is implementation, review-only, or documentation work. Inspect the repository and Git status, read relevant docs and `BRANCHES.md`, identify the smallest requested deliverable, and check what existing functionality must be preserved. Clarify a genuinely blocking ambiguity; otherwise use a conservative, reversible assumption.
 
 **During:** Make targeted changes, reuse working code and conventions, keep domain/Markdown/file/UI concerns from becoming entangled, and update `BRANCHES.md` at meaningful milestones. Do not silently broaden scope.
 
-**After:** Run relevant checks; explain what changed, what was actually validated, and what remains uncertain. Update `BRANCHES.md` to reflect verified progress and the next action. Never claim an unperformed browser test or successful migration.
+**After implementation:** Run relevant checks, assess documentation impact, and update `BRANCHES.md` to reflect verified progress and the next action. Explain what changed, what was actually validated, and what remains uncertain. Prepare a PR-ready handoff when applicable; stop before remote actions or integration unless authorized. Never claim an unperformed browser test or successful migration. For review-only tasks, report findings without modifying the reviewed tree or work plan.
 
 ## Success criterion
 
@@ -151,8 +176,6 @@ A more attractive outline alone is not enough. Continue expanding the product on
 
 ## Repository conventions
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/development.md](docs/development.md) for contribution and validation commands. Keep behavior in [docs/shared-editor.md](docs/shared-editor.md), user instructions in [docs/user-guide.md](docs/user-guide.md), and milestones in BRANCHES.md. Issues/PRs hold discussions; avoid duplicating them as permanent reports.
-
-Absorb lasting review decisions before archiving raw records under `docs/archive/`. Distinguish historical validation from current checks. QuickFix needs no report; QuickFeature updates the relevant reference. Honor explicit re-review gates.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) and the development and validation references indexed in [docs/README.md](docs/README.md). Follow the documentation and integration conventions above. Keep contribution commands and PR procedures consistent with the actual repository configuration; do not assume they are already enforced on GitHub.
 
 Track npm/uv lockfiles. Ignore builds, credentials, personal editor/agent state, and the independent sandbox. Never create outward-pointing sandbox links. Do not choose a license, claim a private reporting channel exists, or change GitHub settings without the maintainer's decision.
