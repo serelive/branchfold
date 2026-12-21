@@ -208,3 +208,49 @@ it('keeps the previous JSON snapshot when a workspace cannot be read', () => {
   expect(getFileHandle).not.toHaveBeenCalled();
   expect(status).toHaveBeenCalledWith(expect.stringContaining('Backup failed'));
 });
+
+it.each([100, 1200])('keeps edits pending when the previous close takes %i ms', async delay => {
+  vi.useFakeTimers();
+  let release!: () => void;
+  const closing = new Promise<void>(resolve => { release = resolve; });
+  const close = vi.fn(async () => {}).mockReturnValueOnce(closing);
+  const write = vi.fn(async (_json: string) => {});
+  const file = { createWritable: async () => ({ write, close }) };
+  const status = vi.fn();
+  const stop = watchBackups({ getFileHandle: async () => file } as unknown as FileSystemDirectoryHandle, status);
+  try {
+    await vi.advanceTimersByTimeAsync(0);
+    expect(close).toHaveBeenCalledOnce();
+    saveForest(localStorage, [], 'main');
+    await vi.advanceTimersByTimeAsync(delay);
+    release();
+    await vi.advanceTimersByTimeAsync(0);
+    if (delay < 1000) expect(status).toHaveBeenLastCalledWith('Backing up…');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(close).toHaveBeenCalledTimes(2);
+    expect(read(write.mock.calls[1][0], 'json').workspaces[0].nodes).toEqual([]);
+    expect(status.mock.calls.filter(([message]) => message === 'Backup up to date')).toHaveLength(1);
+  } finally { stop(); vi.useRealTimers(); }
+});
+
+it.each(['create', 'close'])('blocks an outdated destination before file %s even without a notification', async phase => {
+  vi.useFakeTimers();
+  const close = vi.fn();
+  const abort = vi.fn();
+  let current = phase === 'close';
+  const write = vi.fn(async () => { current = false; });
+  const getFileHandle = vi.fn(async () => ({ createWritable: async () => ({ write, close, abort }) }));
+  const status = vi.fn();
+  const stop = watchBackups({ getFileHandle } as unknown as FileSystemDirectoryHandle, status, async action => {
+    if (!current) return false;
+    await action();
+    return true;
+  });
+  try {
+    await vi.advanceTimersByTimeAsync(0);
+    if (phase === 'create') expect(getFileHandle).not.toHaveBeenCalled();
+    else expect(abort).toHaveBeenCalledOnce();
+    expect(close).not.toHaveBeenCalled();
+    expect(status).not.toHaveBeenCalledWith('Backup up to date');
+  } finally { stop(); vi.useRealTimers(); }
+});

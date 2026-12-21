@@ -14,7 +14,9 @@ Single-tree imports apply to the active tree and leave its map in place. All-wor
 
 ### Automatic backups
 
-The [browser backup writer](../../../web/automaticBackup.ts) stores a directory handle in IndexedDB. It resumes only with write permission. Successful local writes and storage events trigger a debounced export from saved workspace data. The writer validates the version 2 JSON against the import format and size limit, serializes writes and closes the stream to commit. Reload and full restore rotate the destination. Test failed writes, permission loss and [restore across workspaces](../../../tests/backup.test.ts).
+The [browser backup writer](../../../web/automaticBackup.ts) stores a directory handle in IndexedDB. It resumes only with write permission. A BroadcastChannel signals folder changes to other tabs. Each writer checks the saved handle under a Web Lock before opening and committing its stream. Folder changes take the same lock. A stale writer aborts even if it missed the notification.
+
+Successful local writes and storage events advance the revision immediately and debounce the export. Each tab validates version 2 JSON against the import format and size limit and serializes its writes. Only the latest revision can report success. Reload and full restore rotate the destination. [Backup tests](../../../tests/backup.test.ts) cover delayed writes, stale destinations, failures and restore across workspaces.
 
 The [extension host](../../../extension/extension.mjs) writes the original bytes to exclusive timestamped files under global storage, grouped by a hash of the source URI. The [save controller](../../../extension/controller.ts) checks disk and editor state again after backup. A failed backup prevents replacement. Check the original bytes, including BOM and line endings, with the [VS Code integration suite](../../../tests/vscode.integration.cjs).
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { browserExport, readBackupFile } from './backup';
 import { loadForest, loadWorkspaces, workspaceKey } from './storage';
 import { CATALOG_KEY, loadCatalog } from './toolCatalog';
@@ -28,6 +28,15 @@ function rememberedFolder(value?: Folder | null) {
   });
 }
 
+const channelName = 'branchfold.backups';
+
+// Folder changes and final destination checks share a lock across tabs.
+async function coordinated<T>(action: () => Promise<T>): Promise<T> {
+  return await navigator.locks.request(channelName, action);
+}
+
+type WithCurrentFolder = (action: () => Promise<void>) => Promise<boolean>;
+
 function savedJSON() {
   const index = loadWorkspaces(localStorage);
   const tree = loadForest(localStorage, index.active);
@@ -38,7 +47,9 @@ function savedJSON() {
   return json;
 }
 
-export function watchBackups(folder: FileSystemDirectoryHandle, status: (message: string) => void) {
+export function watchBackups(folder: FileSystemDirectoryHandle, status: (message: string) => void,
+  withCurrentFolder: WithCurrentFolder = async action => { await action(); return true; }) {
+  let revision = 0;
   let stopped = false;
   let running = false;
   let pending = false;
@@ -48,32 +59,45 @@ export function watchBackups(folder: FileSystemDirectoryHandle, status: (message
   async function write() {
     if (running) { pending = true; return; }
     running = true;
+    const snapshot = revision;
     try {
       const json = savedJSON();
       if (last === json) { status('Backup up to date'); return; }
       status('Backing up…');
-      const stamp = new Date().toISOString().replace(/:/g, '-');
-      file ??= await folder.getFileHandle('branchfold-' + stamp + '-' + crypto.randomUUID() + '.json', { create: true });
-      if (stopped) return;
-      const stream = await file.createWritable();
+      let opened: FileSystemWritableFileStream | undefined;
+      await withCurrentFolder(async () => {
+        if (stopped) return;
+        if (!file) {
+          const stamp = new Date().toISOString().replace(/:/g, '-');
+          file = await folder.getFileHandle('branchfold-' + stamp + '-' + crypto.randomUUID() + '.json', { create: true });
+        }
+        opened = await file.createWritable();
+      });
+      const stream = opened;
+      if (!stream) return;
       try {
-        await stream.write(json);
         if (stopped) { await stream.abort(); return; }
-        await stream.close();
+        await stream.write(json);
+        const current = await withCurrentFolder(async () => {
+          if (stopped) await stream.abort();
+          else await stream.close();
+        });
+        if (!current) { await stream.abort(); return; }
       } catch (error) {
         await stream.abort().catch(() => {});
         throw error;
       }
       last = json;
-      if (!stopped) status('Backup up to date');
+      if (!stopped && snapshot === revision) status('Backup up to date');
     } catch {
-      if (!stopped) status('Backup failed. Check storage and choose a folder again.');
+      if (!stopped && snapshot === revision) status('Backup failed. Check storage and choose a folder again.');
     } finally {
       running = false;
       if (pending && !stopped) { pending = false; void write(); }
     }
   }
   function schedule() {
+    revision++;
     window.clearTimeout(timer);
     if (!running) status('Backing up…');
     timer = window.setTimeout(write, 1000);
@@ -90,7 +114,24 @@ export function watchBackups(folder: FileSystemDirectoryHandle, status: (message
 }
 
 export function useAutomaticBackup(generation: number) {
-  const picker = (window as Window & { showDirectoryPicker?: Picker }).showDirectoryPicker;
+  const picker = navigator.locks && typeof BroadcastChannel !== 'undefined'
+    ? (window as Window & { showDirectoryPicker?: Picker }).showDirectoryPicker : undefined;
+  const channel = useRef<BroadcastChannel | null>(null);
+  const [settingsVersion, refresh] = useState(0);
+  useEffect(() => {
+    if (!picker) return;
+    const sync = new BroadcastChannel(channelName);
+    channel.current = sync;
+    const reload = () => refresh(version => version + 1);
+    sync.onmessage = reload;
+    const restored = (event: PageTransitionEvent) => { if (event.persisted) reload(); };
+    window.addEventListener('pageshow', restored);
+    return () => {
+      window.removeEventListener('pageshow', restored);
+      sync.close();
+      channel.current = null;
+    };
+  }, [picker]);
   const [folder, setFolder] = useState<Folder>();
   const [paused, setPaused] = useState(false);
   const [message, setMessage] = useState('');
@@ -98,6 +139,10 @@ export function useAutomaticBackup(generation: number) {
   useEffect(() => {
     if (!picker) return;
     let cancelled = false;
+    setBusy(true);
+    setFolder(undefined);
+    setPaused(false);
+    setMessage('');
     async function resume() {
       try {
         const saved = await rememberedFolder();
@@ -112,18 +157,30 @@ export function useAutomaticBackup(generation: number) {
     }
     void resume();
     return () => { cancelled = true; };
-  }, [picker]);
+  }, [picker, settingsVersion]);
   // Restoring all workspaces starts a new file so the previous snapshot survives.
-  useEffect(() => folder && watchBackups(folder, setMessage), [folder, generation]);
+  useEffect(() => {
+    if (!folder) return;
+    // Messages can be delayed while a tab is suspended. Check the persisted
+    // destination inside the same lock as configuration changes.
+    return watchBackups(folder, setMessage, action => coordinated(async () => {
+      const saved = await rememberedFolder();
+      if (!saved || !await folder.isSameEntry(saved)) {
+        refresh(version => version + 1);
+        return false;
+      }
+      await action();
+      return true;
+    }));
+  }, [folder, generation]);
   async function configure(enable: boolean) {
     if (!picker || busy) return;
     setBusy(true);
     try {
       const chosen = enable ? await picker.call(window, { mode: 'readwrite' }) : null;
-      await rememberedFolder(chosen);
-      setPaused(false);
-      setFolder(chosen ?? undefined);
-      setMessage('');
+      await coordinated(() => rememberedFolder(chosen));
+      channel.current?.postMessage('changed');
+      refresh(version => version + 1);
     } catch (error) {
       if (!(error instanceof DOMException && error.name === 'AbortError'))
         setMessage('Could not change the backup folder.');

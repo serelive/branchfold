@@ -1,6 +1,6 @@
 # Branchfold development tree
 
-Current focus: try the Matrix panel with a real backlog. Check root reordering and the view picker on touch devices.
+Current focus: verify automatic browser backup permissions and recovery with a native folder picker.
 
 Issues and PRs hold individual discussions. This tree tracks milestones, not Git branches or automatic authorization. See [product direction](docs/development/product/decisions.md) and [completed branch-1 history](docs/archive/BRANCHES_b1_v3.md).
 
@@ -186,6 +186,8 @@ Issues and PRs hold individual discussions. This tree tracks milestones, not Git
   - [x] Verify 232 tests, both builds, Firefox navigation and drag regressions, and VS Code integration.
   - [x] Replace cycling with a direct view picker. Fold Matrix branches independently and keep tags, tools and deadline flags visible. Verify 233 tests, both builds, both Firefox suites and VS Code integration.
   - [x] Return to the source document when revealing Queue and Deadlines entries from filtered VS Code views. Verify navigation in the webview.
+  - [ ] Try the Matrix panel with a real backlog. Check root reordering and the view picker on touch devices.
 - [x] Add [automatic backups](docs/user/guide/files.md#automatic-backups) outside the project and retain Git protection for private materials.
   - [x] Check pre-save Markdown bytes, failed writes and external edit conflicts. Verify full JSON snapshots, updates and stopping in a disposable browser directory.
+  - [x] Coordinate backup destinations across tabs and keep status pending during overlapping edits. Verify [delayed writes](tests/backup.test.ts) and two Firefox tabs with and without change notifications.
 - [ ] Verify native folder selection, permission renewal and recovery on a browser with directory access.
