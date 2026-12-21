@@ -62,11 +62,14 @@ export function watchBackups(folder: FileSystemDirectoryHandle, status: (message
     const snapshot = revision;
     try {
       const json = savedJSON();
-      if (last === json) { status('Backup up to date'); return; }
       status('Backing up…');
       let opened: FileSystemWritableFileStream | undefined;
       await withCurrentFolder(async () => {
         if (stopped) return;
+        if (last === json) {
+          if (snapshot === revision) status('Backup up to date');
+          return;
+        }
         if (!file) {
           const stamp = new Date().toISOString().replace(/:/g, '-');
           file = await folder.getFileHandle('branchfold-' + stamp + '-' + crypto.randomUUID() + '.json', { create: true });

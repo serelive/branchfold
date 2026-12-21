@@ -254,3 +254,30 @@ it.each(['create', 'close'])('blocks an outdated destination before file %s even
     expect(status).not.toHaveBeenCalledWith('Backup up to date');
   } finally { stop(); vi.useRealTimers(); }
 });
+
+it('rechecks the folder after a missed stop and an edit undone before backup', async () => {
+  vi.useFakeTimers();
+  let current = true;
+  const close = vi.fn();
+  const file = { createWritable: async () => ({ write: vi.fn(), close }) };
+  const status = vi.fn();
+  const check = vi.fn(async (action: () => Promise<void>) => {
+    if (!current) return false;
+    await action();
+    return true;
+  });
+  const stop = watchBackups({ getFileHandle: async () => file } as unknown as FileSystemDirectoryHandle, status, check);
+  try {
+    await vi.advanceTimersByTimeAsync(0);
+    expect(status).toHaveBeenLastCalledWith('Backup up to date');
+    status.mockClear();
+    check.mockClear();
+    current = false;
+    saveForest(localStorage, [], 'main');
+    saveForest(localStorage, other, 'main');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(check).toHaveBeenCalledOnce();
+    expect(status).not.toHaveBeenCalledWith('Backup up to date');
+    expect(close).toHaveBeenCalledOnce();
+  } finally { stop(); vi.useRealTimers(); }
+});
