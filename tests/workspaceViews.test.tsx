@@ -43,7 +43,7 @@ it('hides finished roots and children only in Deadlines, preserving dates and un
   saveForest(localStorage, [project, { ...due('Submitted', due('Reopened')), done: true }]);
   render(<App />);
   const user = userEvent.setup();
-  await user.click(button('Deadlines workspace view'));
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Choose view' }), 'deadlines');
   expect(roots()).toEqual(['Paper', 'Draft', 'Reopened']);
   expect(screen.queryByRole('treeitem', { name: 'Done' })).toBeNull();
   expect(rows('Draft')).toHaveLength(2);
@@ -63,7 +63,7 @@ it('skips completed siblings when indenting in the Deadlines tree', async () => 
   saveForest(localStorage, [due('Paper', task('Plan'), { ...task('Done'), done: true }, task('Notes'))]);
   render(<App />);
   const user = userEvent.setup();
-  await user.click(button('Deadlines workspace view'));
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Choose view' }), 'deadlines');
   await user.click(rows('Notes')[0]);
   await user.keyboard('{Control>}{ArrowRight}{/Control}');
   expect(loadForest(localStorage)[0].children).toEqual([task('Plan', task('Notes')), { ...task('Done'), done: true }]);
@@ -76,7 +76,7 @@ it('projects roots in workspace order and saves edits against the correct copy o
   expect(roots()).toEqual(['Project', 'Empty', 'Homework']);
   expect(screen.queryByText('+ Add root task')).toBeNull();
   expect(document.querySelector('[data-space-id]')).toBeNull();
-  await user.click(button('Deadlines workspace view'));
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Choose view' }), 'deadlines');
   expect(roots()).toEqual(['Draft', 'Review', 'Homework']);
   expect(rows('Review')).toHaveLength(2);
   expect({ ...localStorage }).toEqual(original);
@@ -95,7 +95,7 @@ it('projects roots in workspace order and saves edits against the correct copy o
 
 it('keeps folds and focus independent while editing one underlying dated subtree', async () => {
   const user = setup();
-  await user.click(button('Deadlines workspace view'));
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Choose view' }), 'deadlines');
   expect(rows('Notes')).toHaveLength(1);
   await user.click(rows('Review')[1]);
   await user.keyboard('{ArrowRight}');
@@ -119,7 +119,8 @@ it('keeps folds and focus independent while editing one underlying dated subtree
 
 it.each(['All', 'Deadlines'])('protects %s roots from shortcuts, clipboard and promotion', async name => {
   const user = setup();
-  await user.click(button(name + ' workspace view'));
+  if (name === 'All') await user.click(button('All workspace view'));
+  else await user.selectOptions(screen.getByRole('combobox', { name: 'Choose view' }), 'deadlines');
   const first = screen.getAllByRole('treeitem')[0];
   await user.click(first);
   const original = { ...localStorage };
@@ -138,14 +139,14 @@ it('shows an empty view without writing a workspace and responds to newly assign
   saveForest(localStorage, [task('Root', task('Leaf'))]);
   render(<App />);
   const user = userEvent.setup();
-  await user.click(button('Deadlines workspace view'));
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Choose view' }), 'deadlines');
   expect(screen.getByText('No unfinished tasks with deadlines to show.')).toBeTruthy();
   expect(screen.queryByText('+ Add root task')).toBeNull();
   await user.click(button('All workspace view'));
   await user.click(rows('Leaf')[0]);
   await user.click(button('Deadlines'));
   fireEvent.click(screen.getAllByTitle('Set deadline for selection')[0]);
-  await user.click(button('Deadlines workspace view'));
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Choose view' }), 'deadlines');
   expect(roots()).toEqual(['Leaf']);
   expect(localStorage.getItem(WORKSPACES_KEY)).toBeNull();
 });

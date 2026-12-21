@@ -15,6 +15,11 @@ export function loadForest(storage: Pick<Storage, 'getItem'>, id?: string): Fore
 }
 export function saveForest(storage: Pick<Storage, 'setItem'>, forest: Forest, id?: string): void {
   storage.setItem(workspaceKey(STORAGE_KEY, id), serializeForest(forest));
+  if (typeof window !== 'undefined' && storage === window.localStorage) notifySaved();
+}
+
+export function notifySaved() {
+  window.dispatchEvent(new Event('branchfold-saved'));
 }
 
 export const nameKey = (name: string) => name.trim().normalize().toLowerCase();
@@ -52,6 +57,7 @@ export function applyWrites(writes: { key: string; original: string | null; valu
       else localStorage.setItem(write.key, write.value);
       written.push(write);
     }
+    if (written.length) notifySaved();
   } catch (error) {
     for (const { key, original, value } of written.reverse()) {
       if (localStorage.getItem(key) !== value) continue;

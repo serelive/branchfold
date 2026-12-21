@@ -4,6 +4,9 @@
   "description": "Edit Markdown task trees with explicit saving, subtree focus, and recovery.",
   "engines": { "vscode": "^1.90.0" },
   "main": "./dist/extension.cjs",
-  "contributes": { "commands": [{ "command": "branchfold.open", "title": "Branchfold: Open Markdown Task Document" }] },
+  "contributes": { "commands": [
+    { "command": "branchfold.open", "title": "Branchfold: Open Markdown Task Document" },
+    { "command": "branchfold.backups", "title": "Branchfold: Reveal Markdown Backups" }
+  ] },
   "activationEvents": ["onCommand:branchfold.open"]
 }

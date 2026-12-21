@@ -3,6 +3,7 @@ import { exportPlan, parsePlan } from '../web/goalDocument';
 export interface EditorPort {
   current(): { source: string; version: number; dirty: boolean };
   diskMatches(): Promise<boolean>;
+  backup(source: string): Promise<void>;
   replace(version: number, start: number, end: number, content: string): Promise<boolean>;
   save(): Promise<boolean>;
 }
@@ -16,7 +17,11 @@ export async function saveTree(port: EditorPort, request: { source: string; vers
   const content = exportPlan(forest, goals, layout);
   if (!await port.diskMatches()) throw new Error('Conflict: file changed on disk. Review the source before saving.');
   if (port.current().version !== request.version) throw new Error('Conflict: source changed before saving.');
-  if (content !== current.source && !await port.replace(request.version, 0, current.source.length, content))
-    throw new Error('Conflict: source changed before the edit could be applied.');
+  if (content !== current.source) {
+    await port.backup(current.source);
+    if (!await port.diskMatches() || port.current().version !== request.version ||
+        !await port.replace(request.version, 0, current.source.length, content))
+      throw new Error('Conflict: source changed before the edit could be applied.');
+  }
   if (!await port.save()) throw new Error('Save failed. The tree is retained here and in the source editor. Resolve the save problem there; source undo restores the original document.');
 }

@@ -13,10 +13,11 @@ exports.run = async function () {
     await fs.writeFile(file, original);
     const document = await vscode.workspace.openTextDocument(vscode.Uri.file(file));
     await vscode.window.showTextDocument(document);
-    const port = createEditorPort(document);
+    const globalStorageUri = vscode.Uri.file(path.join(folder, 'storage'));
+    const port = createEditorPort(document, globalStorageUri);
     const request = () => ({ ...port.current(), tree: JSON.stringify({ version: 1, nodes: [{ id: 'root', title: 'Renamed', tools: ['ChatGPT', 'Notion'], done: true, children: [{ id: 'new', title: 'New child', done: false, children: [] }] }] }) });
     const recoveryStore = new Map();
-    const context = { extensionUri: vscode.Uri.file(path.resolve(__dirname, '../extension')), workspaceState: { get: key => recoveryStore.get(key), update: async (key, value) => { if (value === undefined) recoveryStore.delete(key); else recoveryStore.set(key, value); } } };
+    const context = { globalStorageUri, extensionUri: vscode.Uri.file(path.resolve(__dirname, '../extension')), workspaceState: { get: key => recoveryStore.get(key), update: async (key, value) => { if (value === undefined) recoveryStore.delete(key); else recoveryStore.set(key, value); } } };
     const panel = await openDocument(context, document.uri);
     const nonce = panel.webview.html.match(/nonce="([^"]+)"/)[1];
     const appearanceProbe = `<script nonce="${nonce}">
@@ -106,6 +107,17 @@ exports.run = async function () {
           await waitFor(() => document.querySelector('.queue-day:first-child .queue-due') && document.querySelector('.queue-day:nth-child(2) .queue-deadlines'));
           document.querySelector('.queue-options input').click();
           await waitFor(() => !document.querySelector('.queue-due'));
+          document.querySelector('.matrix-trigger').click();
+          await waitFor(() => document.querySelector('.space-views select'));
+          const picker = document.querySelector('.space-views select');
+          picker.value = 'deadlines';
+          picker.dispatchEvent(new Event('change', { bubbles: true }));
+          await waitFor(() => document.querySelectorAll('[data-row-id]').length === 1);
+          document.querySelector('.queue-trigger').click();
+          await waitFor(() => document.querySelector('.queue-link'));
+          document.querySelector('.queue-link').click();
+          await waitFor(() => document.querySelectorAll('[data-row-id]').length === 2 &&
+            document.activeElement.getAttribute('aria-label') === 'Child');
           document.querySelector('.deadline-trigger').click();
           await waitFor(() => document.querySelector('.queue-day:nth-child(2) .queue-link'));
           document.querySelector('button[title="Undo"]').click();
@@ -147,6 +159,16 @@ exports.run = async function () {
             document.querySelector('button[title="Undo"]').click();
             await waitFor(() => !document.querySelector('.node.done'));
           }
+          document.querySelector('.matrix-trigger').click();
+          await waitFor(() => document.querySelector('.matrix-source [aria-label="Child"]'));
+          document.querySelector('.matrix-source [aria-label="Child"]').click();
+          await waitFor(() => document.querySelector('[data-quadrant=do] .matrix-place:enabled'));
+          document.querySelector('[data-quadrant=do] .matrix-place').click();
+          await waitFor(() => document.querySelector('[data-quadrant=do] [aria-label="Child"]'));
+          document.querySelector('button[title="Undo"]').click();
+          await waitFor(() => !document.querySelector('.matrix-grid .node'));
+          document.querySelector('.matrix-trigger').click();
+          await waitFor(() => document.querySelector('input.title'));
           document.querySelector('.goals-trigger').click();
           await waitFor(() => document.querySelector('.new-goal'));
           if (document.querySelectorAll('.goal-project').length !== 1 || document.querySelector('.goal-project small')) throw new Error('Map should contain only the document root');
@@ -278,6 +300,8 @@ exports.run = async function () {
     ]);
     passed.push('editing Enter inserts directly below the expanded parent and modified Enter leaves the outline unchanged');
     passed.push('document project archive and subtask hiding support undo');
+    passed.push('matrix classifies a document subtask and supports undo');
+    passed.push('queue reveals the document task from the Deadlines projection');
     passed.push('goal map links only the document root and supports undo');
     passed.push('document deadlines, schedules and Gantt ends are independent, with inherited tags, completion and undo');
     passed.push('real webview renders tasks and preserves Branchfold colors through light/dark/light switching');
@@ -308,9 +332,15 @@ exports.run = async function () {
     assert.equal(await fs.readFile(file, 'utf8'), original);
     passed.push('loading and preparing edits leaves the original document unchanged');
     await saveTree(port, initial);
+    const backups = path.join(globalStorageUri.fsPath, 'backups');
+    const [key] = await fs.readdir(backups);
+    const [snapshot] = await fs.readdir(path.join(backups, key));
+    assert.equal(await fs.readFile(path.join(backups, key, snapshot), 'utf8'), original);
+    passed.push('pre-save Markdown backup preserves the original BOM, line endings, heading and notes');
     assert.equal(await fs.readFile(file, 'utf8'), '\uFEFF- [x] Renamed <!--branchfold:{"tools":["ChatGPT","Notion"]}-->\r\n  - [ ] New child\r\n');
     assert.equal(document.isDirty, false);
     passed.push('explicit Save writes the structured tree, omits notes and headings, and uses the document encoding/EOL');
+    await vscode.window.showTextDocument(document, { viewColumn: vscode.ViewColumn.One, preserveFocus: false });
     await vscode.commands.executeCommand('undo');
     await document.save();
     assert.equal(await fs.readFile(file, 'utf8'), original);

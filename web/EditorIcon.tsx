@@ -1,4 +1,5 @@
 const paths = {
+  matrix: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   expand: 'M4 10V4h6M14 4h6v6M20 14v6h-6M10 20H4v-6',
   shrink: 'M10 4v6H4m10-6v6h6M4 14h6v6m4 0v-6h6',
   gantt: 'M3 4h9v2H3zM8 11h13v2H8zM5 18h10v2H5z',

@@ -47,6 +47,7 @@ function fixture() {
   const history: string[] = [];
   const port: EditorPort = {
     current: () => ({ source, version, dirty }), diskMatches: async () => true,
+    backup: async () => {},
     replace: async (expected, start, end, text) => { if (expected !== version) return false; history.push(source); source = source.slice(0, start) + text + source.slice(end); version++; dirty = true; return true; },
     save: async () => { dirty = false; return true; },
   };
@@ -59,6 +60,24 @@ it('writes a standardized tree only on explicit save and keeps source undo avail
   await saveTree(port, request);
   expect(port.current().source).toBe('- [x] Edited\n  - [ ] New child\n');
   expect(history).toEqual([request.source]); expect(port.current().dirty).toBe(false);
+});
+it('stops before replacement if backup fails or disk changes during backup', async () => {
+  for (const failure of ['backup', 'race']) {
+    const { port, request, history } = fixture();
+    port.backup = async source => {
+      expect(source).toBe(request.source);
+      if (failure === 'backup') throw new Error('Backup failed');
+      port.diskMatches = async () => false;
+    };
+    await expect(saveTree(port, request)).rejects.toThrow(failure === 'backup' ? 'Backup failed' : 'Conflict');
+    expect(history).toEqual([]);
+  }
+});
+it('skips the pre-save backup when the checklist is unchanged', async () => {
+  const { port, request } = fixture();
+  await saveTree(port, request);
+  port.backup = async () => { throw new Error('Unexpected backup'); };
+  await saveTree(port, { ...request, ...port.current() });
 });
 it('rejects stale revisions, dirty source editors and changed disk contents', async () => {
   for (const kind of ['version', 'dirty', 'disk']) {

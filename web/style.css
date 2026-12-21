@@ -176,7 +176,7 @@ summary:hover { color: var(--accent); }
 .directory-guides .branch > .nodes { grid-area: 2 / 1; }
 .directory-guides .branch > .drop-tail { grid-area: 3 / 1; }
 /* Continue the child trunk through its parent's row, leaving a 3px circle gap. */
-.directory-guides .node[aria-expanded=true]::after { content: ''; position: absolute; left: calc(var(--anchor-x) - 1px); top: calc(50% + 12px); bottom: -1px; width: 2px; background: var(--guide); pointer-events: none; }
+.directory-guides .node:is([aria-expanded=true], [data-children])::after { content: ''; position: absolute; left: calc(var(--anchor-x) - 1px); top: calc(50% + 12px); bottom: -1px; width: 2px; background: var(--guide); pointer-events: none; }
 .directory-guides .nodes .nodes > .branch > .tree-junction { display: block; grid-area: 1 / 1; position: relative; width: 0; }
 .directory-guides .tree-junction::before { content: ''; position: absolute; left: calc(var(--anchor-x) - var(--indent) - 1px); top: 0; bottom: 50%; width: 2px; background: var(--guide); }
 .directory-guides .tree-junction::after { content: ''; position: absolute; left: calc(var(--anchor-x) - var(--indent) - 1px); top: calc(50% - 1px); width: calc(var(--indent) - var(--anchor-x) + 7px); height: 2px; background: var(--guide); }
@@ -299,8 +299,9 @@ summary:hover { color: var(--accent); }
 /* Task drags target tabs. Tab drags target insertion gaps or the delete strip. */
 .space-strip { position: sticky; top: 0; z-index: 8; display: flex; align-items: center; gap: 8px; padding: 8px 0 12px; background: var(--page); }
 .space-views { display: flex; padding-right: 8px; border-right: 1px solid var(--border); }
-.space-views button { font-size: 14px; font-weight: 500; padding: 6px 9px; border: 0; background: transparent; color: var(--muted); white-space: nowrap; }
-.space-views button[aria-current] { font-weight: 700; color: var(--accent); background: var(--selection); }
+.space-views button, .space-views select { font-size: 14px; font-weight: 500; padding: 6px 9px; border: 0; background: transparent; color: var(--muted); white-space: nowrap; }
+.space-views option { color: var(--text); background: var(--surface); }
+.space-views [aria-current] { font-weight: 700; color: var(--accent); background: var(--selection); }
 .space-views:has([aria-current]) + .space-tabs .space-tab { cursor: pointer; }
 .source-workspace { max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; }
 /* Reserve the active label width so switching leaves neighboring tabs in place. */

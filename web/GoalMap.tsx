@@ -4,6 +4,7 @@ import { autoLayout, mapEdges, removeLayer, selectionPaths, type Edge } from './
 import { useGoalDrag, type Drop } from './goalDrag';
 import { useUI } from './preferences';
 import EditorIcon from './EditorIcon';
+import { notifySaved } from './storage';
 import './goals.css';
 
 type Props = {
@@ -156,6 +157,7 @@ export default function GoalMap({ sources, unavailable, initial, onChange, onRen
         if (localStorage.getItem(GOALS_KEY) !== raw) throw new Error();
         raw = JSON.stringify(next.layout ? next : next.goals);
         localStorage.setItem(GOALS_KEY, raw);
+        notifySaved();
       } catch {
         setMessage('Could not save the map. Check browser storage and reopen Goals.'); return;
       }

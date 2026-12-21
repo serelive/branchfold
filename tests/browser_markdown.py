@@ -70,6 +70,8 @@ source = "# Project\n\nIntro context\n\n- [ ] Parent\n  - [x] Child\n\n  Notes s
 fixture_path = ARTIFACTS / 'markdown-plan.md'
 fixture_path.write_text(source)
 load([{'id':'existing','title':'Existing','done':False,'children':[]}])
+if not js("return !!window.showDirectoryPicker"):
+ assert js('return document.querySelector(".settings-panel").textContent.includes("Folder access unavailable. Use Export JSON.")')
 assert js('return document.querySelector(".workspace").classList.contains("directory-guides")')
 assert js('return document.querySelector(".workspace").classList.contains("leaf-drawings")')
 text('input[aria-label="Markdown import"]', str(fixture_path))
@@ -987,7 +989,8 @@ wait('document.querySelector(".space-trigger")')
 drag_queue('[aria-label="Paper"] .node-control','[data-view="all"]')
 assert stored()[0]['title']=='Paper' and js('return !!document.querySelector(".space-trigger")')
 for view in ('all','deadlines'):
- click('[data-view="'+view+'"]')
+ if view=='all': click('[data-view=all]')
+ else: click('.space-views option[value=deadlines]')
  if view=='deadlines':
   assert js(r'return [...document.querySelectorAll(".node[aria-level=\"1\"]")].map(n=>n.ariaLabel)')==['Shopping','Draft','Paper']
   click('[aria-label="Paper"] .node-control')
@@ -1016,3 +1019,78 @@ assert stored()[0]['children'][0]['done']
 button('Switch to Research')
 assert len(stored())==1 and js('return document.querySelectorAll(".node[aria-label=Draft]").length')==1
 print('PASS: computed views, fixed roots, cross-workspace moves, undo and nested deadline rows')
+
+# Matrix placements project subtrees onto the current workspace view.
+js('localStorage.clear()')
+req('/window/rect', {'width':1260, 'height':850})
+load([dict(task('Research proposal',dict(plan('Draft abstract',-1,0),tool='VSCode'),task('Review budget')),metadata={'queueTag':'Grant'}),
+      task('Workshop',task('Book a room')),dict(task('Finished'),done=True)])
+js('localStorage.setItem("branchfold.workspaces.v1",JSON.stringify({active:"main",spaces:[{id:"main",name:"Research"},{id:"other",name:"Home"}]}))')
+js('localStorage.setItem("branchfold.tree.v1:other",JSON.stringify({version:1,nodes:[arguments[0]]}))',
+   dict(task('Workshop'),title='Buy groceries',metadata={'matrix':'aside'}))
+req('/refresh',{})
+wait('document.querySelector(".matrix-trigger")')
+click('.matrix-trigger')
+def handle(pane, title):
+ return pane+' .node[aria-label="'+title+'"] .node-control'
+source='.matrix-source'
+do='[data-quadrant=do]'
+schedule='[data-quadrant=schedule]'
+def names(pane):
+ return js('return [...document.querySelectorAll(arguments[0]+" .node")].map(n=>n.ariaLabel)',pane)
+drag_queue(handle(source,'Draft abstract'),schedule)
+assert names(schedule)==['Draft abstract']
+assert stored()[0]['children'][0]['metadata']['deadlineDate']==iso(-1)
+drag_queue(handle(schedule,'Draft abstract'),do)
+assert names(do)==['Draft abstract']
+button('Undo')
+assert names(schedule)==['Draft abstract']
+button('Redo')
+drag_queue(handle(source,'Research proposal'),schedule)
+assert names(schedule)==['Research proposal','Draft abstract','Review budget'] and not names(do)
+drag_queue(handle(schedule,'Draft abstract'),do)
+assert not names(do)
+drag_queue(handle(source,'Workshop'),'[data-quadrant=delegate]')
+assert not names('[data-quadrant=aside]')
+click('[data-view=all]')
+assert names('[data-quadrant=aside]')==['Buy groceries']
+(ARTIFACTS/'matrix.png').write_bytes(base64.b64decode(req('/screenshot')))
+assert not js('return document.querySelector(".matrix-grid input, .matrix-grid .priority-badge")')
+assert js('return document.querySelector("[data-quadrant=schedule] .task-deadline") && document.querySelector("[data-quadrant=schedule]").textContent.includes("VSCode")')
+before=stored()
+click(handle(schedule,'Research proposal'))
+assert names(schedule)==['Research proposal'] and stored()==before
+click(handle(schedule,'Research proposal'))
+assert len(names(schedule))==3 and stored()==before
+click(schedule+' [aria-label="Draft abstract"] .matrix-link')
+assert js('return document.activeElement.ariaLabel')=='Draft abstract'
+click(handle(schedule,'Review budget'))
+assert stored()[0]['children'][1]['done']
+click(handle(schedule,'Review budget'))
+assert not stored()[0]['children'][1]['done']
+drag_queue(handle('[data-quadrant=delegate]','Workshop'),schedule)
+assert names(schedule)[-2:] == ['Workshop','Book a room']
+drag_queue(handle(schedule,'Workshop'),schedule+' [aria-label="Research proposal"]')
+assert names(schedule)[0]=='Workshop' and stored()[0]['id']=='Research proposal'
+button('Undo')
+button('Undo')
+button('Expand Schedule')
+assert not names(source) and not js('return document.querySelector(".matrix")')
+assert js('return document.querySelector(".space-views select").value')=='schedule'
+drag_queue(handle('.workspace','Review budget'),'.workspace [aria-label="Draft abstract"]',-13)
+assert names('.workspace')==['Research proposal','Review budget','Draft abstract']
+click('.space-views option[value=deadlines]')
+click('.matrix-trigger')
+assert names(schedule)==['Draft abstract'] and not names('[data-quadrant=aside]')
+assert js('return document.querySelector(".matrix-source .tool-badges").textContent.includes("#Grant")')
+click('[data-tab=main]')
+drag_queue(handle(schedule,'Research proposal'),source)
+assert not names(schedule) and stored()[0]['metadata']=={'queueTag':'Grant'}
+assert 'important' not in stored()[0]['children'][1]['metadata']
+req('/refresh',{})
+wait('document.querySelector(".matrix-trigger")')
+click('.matrix-trigger')
+assert names('[data-quadrant=delegate]')==['Workshop','Book a room']
+req('/window/rect',{'width':360,'height':800})
+assert js('return document.documentElement.scrollWidth<=innerWidth')
+print('PASS: Matrix drag, inheritance, filtering, full-page editing, undo, clearing, reload and narrow layout')
