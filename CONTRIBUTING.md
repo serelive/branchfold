@@ -48,4 +48,14 @@ The maintainer reviews the diff and CI results and decides when to integrate. Pr
 
 A push to `main` starts [Pages deployment](docs/development/deployment.md) independently of CI. PR checks do not publish. Check the deployment result separately. After merging, update local `main` with `git pull --ff-only`.
 
+## Product versions
+
+Branchfold product releases use `v0.x.y` starting at `v0.2.0`. Write `0.x.y` in the [application manifest](package.json), [extension manifest](extension/package.json) and root package entries in [package-lock.json](package-lock.json). Include the leading `v` in the matching Git tag.
+
+- One development branch and its PR form one change set. After each ordinary feature or bugfix PR merges into `main`, increment `y` once in merge order, regardless of the commit count. The next ordinary release after `v0.2.0` is `v0.2.1`.
+- For a validated product milestone, increment `x` and reset `y` to zero. For example, `v0.2.7` advances to `v0.3.0`.
+- Reserve `v1`, `v2` and `v3` for historical references. Preserve the archives, existing `prototype-v3` tags and the independent Markdown and JSON backup format versions.
+
+After integration, sync `main` and check the latest release tag. Update both manifests and the npm lockfile together, run the [checks](docs/development/testing.md), and commit the version update. Tag that commit. Verify the remote branch, tag target and [deployment](docs/development/deployment.md#verify-a-release). Keep existing tags intact.
+
 The project uses [MPL-2.0](LICENSE). For vulnerabilities, follow the [security policy](SECURITY.md).

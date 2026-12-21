@@ -8,6 +8,12 @@ In GitHub **Settings → Pages → Build and deployment**, select **GitHub Actio
 
 After merging, inspect **Actions → Publish Branchfold** and follow the deployment URL. To redeploy, choose **Run workflow → main**. Only the compiled website is uploaded; visitor tasks remain in browser storage.
 
+## Verify a release
+
+Follow the [product version rules](../../CONTRIBUTING.md#product-versions). The release tag identifies the commit on `main` containing the manifest and lockfile updates. For an annotated tag, compare its peeled commit with the remote branch tip. Leave an existing tag in place and report any mismatch.
+
+Check **CI** and **Publish Branchfold** for the version commit itself. A preceding squash merge has its own runs. The push to `main` triggers publication. Pushing the tag alone does not deploy the site. Confirm the deploy job succeeded and the [hosted app](https://serelive.github.io/branchfold/) loads.
+
 ## Local build
 
 ```sh

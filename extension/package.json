@@ -1,5 +1,5 @@
 {
-  "name": "branchfold-local", "displayName": "Branchfold Local", "version": "0.1.0",
+  "name": "branchfold-local", "displayName": "Branchfold Local", "version": "0.2.0",
   "publisher": "branchfold", "private": true,
   "description": "Edit Markdown task trees with explicit saving, subtree focus, and recovery.",
   "engines": { "vscode": "^1.90.0" },

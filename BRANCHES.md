@@ -191,3 +191,4 @@ Issues and PRs hold individual discussions. This tree tracks milestones, not Git
   - [x] Check pre-save Markdown bytes, failed writes and external edit conflicts. Verify full JSON snapshots, updates and stopping in a disposable browser directory.
   - [x] Coordinate backup destinations across tabs and keep status pending during overlapping edits. Verify [delayed writes](tests/backup.test.ts) and two Firefox tabs with and without change notifications.
 - [ ] Verify native folder selection, permission renewal and recovery on a browser with directory access.
+- [x] Integrate the browser backup fixes in [PR #4](https://github.com/serelive/branchfold/pull/4) and establish the [product version convention](CONTRIBUTING.md#product-versions) starting at `v0.2.0`.
